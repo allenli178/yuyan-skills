@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+MCP Server Evaluation File
+
+This file contains evaluation questions for testing MCP server implementations.
+Each question must be:
+- READ-ONLY, INDEPENDENT, NON-DESTRUCTIVE, and IDEMPOTENT
+- Realistic, clear, concise, and complex (requiring multiple tool calls)
+- Answerable with a single, verifiable value that is STABLE (won't change over time)
+
+Usage:
+  python scripts/evaluation.py -t stdio -c python -a examples/simple_mcp/simple_mcp.py evaluation_example.xml
+
+Reference: mcp-builder/reference/evaluation.md
+-->
+<evaluation>
+   <!-- Simple M1: Basic tool functionality -->
+   <qa_pair>
+      <question>Search for users with the name "Alice". What is Alice's email address?</question>
+      <answer>alice@example.com</answer>
+   </qa_pair>
+
+   <!-- Simple M2: Pagination testing -->
+   <qa_pair>
+      <question>List all users with a limit of 5 results starting from offset 0. How many total users are available in the system?</question>
+      <answer>3</answer>
+   </qa_pair>
+
+   <!-- Simple M3: Response format testing -->
+   <qa_pair>
+      <question>Search for users matching query "Bob" and return results in JSON format. What is Bob's user ID?</question>
+      <answer>2</answer>
+   </qa_pair>
+
+   <!-- Advanced M4: Multi-step exploration with filters -->
+   <qa_pair>
+      <question>Search for products in the "Electronics" category with a maximum price of $500. Which product has the lowest price? Provide the product name.</question>
+      <answer>USB-C Cable</answer>
+   </qa_pair>
+
+   <!-- Advanced M5: Aggregation requiring multiple queries -->
+   <qa_pair>
+      <question>Among all products currently in stock, count how many belong to the "Electronics" category.</question>
+      <answer>3</answer>
+   </qa_pair>
+
+   <!-- Advanced M6: Complex filtering and sorting logic -->
+   <qa_pair>
+      <question>Find all products priced above $100 that are currently in stock. Which product was added most recently? Provide its name.</question>
+      <answer>Mechanical Keyboard</answer>
+   </qa_pair>
+
+   <!-- API Integration M7: External API testing -->
+   <qa_pair>
+      <question>Fetch posts from the external API (https://jsonplaceholder.typicode.com/posts). How many posts are returned in the first page with default limit?</question>
+      <answer>100</answer>
+   </qa_pair>
+
+   <!-- API Integration M8: Multi-hop API calls -->
+   <qa_pair>
+      <question>Get the first post from the posts endpoint, then fetch the user who created that post using the userId. What is the user's username?</question>
+      <answer>Bret</answer>
+   </qa_pair>
+
+   <!-- Dependency Injection M9: Cache statistics -->
+   <qa_pair>
+      <question>Call get_users twice with the same parameters, then check cache statistics. What is the cache hit count after these operations?</question>
+      <answer>1</answer>
+   </qa_pair>
+
+   <!-- Dependency Injection M10: Health check verification -->
+   <qa_pair>
+      <question>Check the health status endpoint. What is the overall status reported? Respond with exactly one word: healthy, degraded, or unhealthy.</question>
+      <answer>healthy</answer>
+   </qa_pair>
+
+   <!-- Complex M11: Cross-server comparison (requires multiple servers running) -->
+   <qa_pair>
+      <question>Compare the number of tools available in simple_mcp versus advanced_mcp. Which server has more tools? Answer "simple" or "advanced".</question>
+      <answer>advanced</answer>
+   </qa_pair>
+
+   <!-- Complex M12: Error handling verification -->
+   <qa_pair>
+      <question>Attempt to get a product with an invalid ID "nonexistent". What error code is returned in the response? Answer with the error type name.</question>
+      <answer>ResourceError</answer>
+   </qa_pair>
+
+   <!-- Complex M13: Middleware behavior testing -->
+   <qa_pair>
+      <question>Call search_products multiple times rapidly to test rate limiting. After exceeding the rate limit, what HTTP status code would be returned?</question>
+      <answer>429</answer>
+   </qa_pair>
+
+   <!-- Complex M14: Resource access pattern -->
+   <qa_pair>
+      <question>Access the resource at products://all. How many products are listed in the Markdown format output? Count the bullet points.</question>
+      <answer>5</answer>
+   </qa_pair>
+
+   <!-- Complex M15: Prompt template testing -->
+   <qa_pair>
+      <question>Use the analyze_products_prompt with analysis_type="summary". What is the first step mentioned in the generated prompt?</question>
+      <answer>List all products</answer>
+   </qa_pair>
+</evaluation>
