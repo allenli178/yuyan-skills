@@ -4,6 +4,20 @@
 
 yuyan-skills 是一个包含多种技能的集合。
 
+## Installation
+
+```bash
+pnpx skills add allenli178/skills --skill='*'
+```
+
+or to install all of them globally:
+
+```bash
+pnpx skills add allenli178/skills --skill='*' -g
+```
+
+Learn more about the CLI usage at [skills](https://github.com/vercel-labs/skills).
+
 ## 目录结构
 
 ### 1. fastmcp-mcp-builder
@@ -42,6 +56,9 @@ MCP 服务器构建工具，提供了多个示例和参考文档，帮助开发�
 
 - **SKILL.md**: 技能说明文档
 
-## 许可证
 
-项目使用 MIT 许可证，详情请查看各子目录中的 LICENSE.txt 文件。
+## License
+
+Skills and the scripts in this repository are [MIT](LICENSE.md) licensed.
+
+Vendored skills from external repositories retain their original licenses - see each skill directory for details.
