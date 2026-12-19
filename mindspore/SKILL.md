@@ -1,6 +1,6 @@
 ---
 name: mindspore
-description: MindSpore（昇思）2.11.0 开发总入口与子技能路由。覆盖模型开发与训练（nn.Cell、mindspore.dataset、训练/评估/推理、保存导出）、Ascend C 自定义算子开发与调试（msopgen、ops.Custom、CustomOpBuilder、custom_compiler）、PyTorch → MindSpore 框架迁移（含 mindspore.mint），以及图模式、混合精度、分布式训练的性能调优。当用户提到 MindSpore、昇思、Ascend/NPU 训练、CANN 自定义算子、msopgen、ops.Custom、torch 模型迁移昇腾、MindSpore 分布式并行或混合精度时使用。
+description: MindSpore（昇思）2.11.0 开发总入口与子技能路由，包含五个子技能：mindspore-model-development（网络与训练闭环）、mindspore-data-processing（dataset 数据集加载、数据管道、sampler、数据增强、batch 组装）、mindspore-custom-operator（Ascend C 自定义算子、ops.Custom、msopgen）、mindspore-torch-migration（PyTorch 迁移、mindspore.mint）、mindspore-performance-tuning（图模式、混合精度、分布式并行、Profiler）。当用户提到 MindSpore、昇思、Ascend/NPU 训练、dataset 与数据管道、sampler、数据增强、CANN 自定义算子、msopgen、ops.Custom、torch 模型迁移昇腾、MindSpore 分布式并行或混合精度时使用。
 version: 1.0.0
 author: YuYan
 ---
