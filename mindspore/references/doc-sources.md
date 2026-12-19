@@ -136,17 +136,17 @@ MindSpore 官网文档路径形如 `https://www.mindspore.cn/docs/zh-CN/<版本>
 
 ## 3. 待核实清单
 
-37 条按"**能不能靠文档解决**"分三类，编号保持不变（正文引用 `#n` 即指本表编号）。已解决的条目从本表移除，并在第 2 节记录结论。
+39 条按"**能不能靠文档解决**"分三类，编号保持不变（正文引用 `#n` 即指本表编号）。已解决的条目从本表移除，并在第 2 节记录结论。
 
 **三类的处理节奏**
 
 | 类别 | 含义 | 节奏 |
 |---|---|---|
-| A 查文档即可 | 2.11 API 页/教程页已有明确答案，只是尚未回填 | 下一个文档整理批次内**逐条清零**（预计一轮可清 22 条）；回填后移入第 2 节 |
+| A 查文档即可 | 2.11 API 页/教程页已有明确答案，只是尚未回填 | 下一个文档整理批次内**逐条清零**（预计一轮可清 24 条）；回填后移入第 2 节 |
 | B 需环境实测 | 文档表述含糊或与行为可能不一致，必须在 2.11 + CANN 9.x 环境跑一次 | 随 `examples/` 最小工程落地，按"影响主流程 → 细节参数"排序；先做 #3/#5/#7 |
 | C 文档自相矛盾 | 同一版本不同页面说法冲突，技能内不自行裁定 | 正文统一以 API 页为准并标注冲突；累计后向 atomgit `mindspore/docs` 提 issue |
 
-### 3.1 A 类：查文档即可（22 条）
+### 3.1 A 类：查文档即可（24 条）
 
 | # | 条目 | 出现位置 | 影响面 | 清理节奏 / 验证途径 |
 |---|---|---|---|---|
@@ -173,6 +173,7 @@ MindSpore 官网文档路径形如 `https://www.mindspore.cn/docs/zh-CN/<版本>
 | 36 | `pipeline_result_broadcast`、`auto_pipeline` 等参数的确切语义与生效条件 | `skills/performance-tuning/references/distributed-training.md` | 中：自动流水线切分是否可用 | 查 `set_auto_parallel_context` 与 `AutoParallel` API 页 |
 | 37 | `mint.optim.AdamW` 等优化器的参数名（`lr`/`weight_decay`/`betas`）与是否存在对应 lr scheduler | `skills/torch-migration/SKILL.md` | 中：mint 训练闭环能否直接照抄 | 查 `mindspore.mint.optim` API 页 |
 | 38 | `ascend_config.precision_mode` 的默认值：`set_context` API 页写 `force_fp16`，与"新入口默认 `must_keep_origin_dtype`"的说法冲突，需确认新旧入口各自默认值 | `SKILL.md` | 中：混合精度默认精度是否被隐式改变 | 查 `mindspore.device_context.ascend.op_precision.precision_mode` API 页并实测 |
+| 39 | vision/text/audio 各变换的完整参数、默认值与平台支持（速查表只列高频项的典型用法） | `skills/data-processing/references/transforms-cheatsheet.md` | 低：按需查 API 页即可 | 用表内变换时逐条查 `mindspore.dataset.vision/text/audio` API 页 |
 
 ### 3.2 B 类：需环境实测（12 条）
 

@@ -81,6 +81,7 @@ dataset = dataset.map(operations=transforms.TypeCast(ms.int32), input_columns="l
 ```
 
 - 变换模块划分：图像 `mindspore.dataset.vision`、文本 `mindspore.dataset.text`、音频 `mindspore.dataset.audio`、通用 `mindspore.dataset.transforms`。
+- 不知道该用哪个变换时，先查 [transforms-cheatsheet.md](./references/transforms-cheatsheet.md)：vision / text / audio 三类各 10 个高频变换 + 用途 + 三段组合模板。
 - **一次 `map` 传一组操作（`Compose`）** 比多次 `map` 更省 CPU 竞争，单机多卡时尤其明显。
 - 自定义 Python 变换直接传函数给 `map`；返回 dict 也支持（见官方"数据处理管道支持 Python 对象"）。
 - 只需处理单条数据、不建 pipeline 时，可用"轻量化模式"直接调用变换对象。
@@ -200,3 +201,4 @@ dataset = ds.MnistDataset("./data/train", num_shards=rank_size, shard_id=rank_id
 - [data-pipeline.md](./references/data-pipeline.md)：加载方式、标准管线顺序、`GeneratorDataset` 写法、MindRecord 生成与回读、迭代器、常见报错。
 - [sampler-and-batching.md](./references/sampler-and-batching.md)：各类 sampler、自定义 sampler、`batch`/`per_batch_map`、变长序列分桶、管线顺序陷阱。
 - [distributed-and-cache.md](./references/distributed-and-cache.md)：`num_shards` 与 `DistributedSampler`、共享内存与 `max_rowsize`、数据缓存服务、性能排查表。
+- [transforms-cheatsheet.md](./references/transforms-cheatsheet.md)：vision / text / audio 三类高频变换速查（含用途）、通用组合、三段典型管线模板。

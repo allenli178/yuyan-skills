@@ -20,6 +20,92 @@ pip install mindspore==2.11.0 -i https://repo.mindspore.cn/pypi/simple \
 
 > **2.11 结论**：依赖基线为 Python 3.10-3.12、GCC 9.5.0-11.3.0（优选 9.5.0），Python 3.9 已不支持。差异全量见 [主 SKILL §2.1 版本差异总表](../SKILL.md#ver-diff)。
 
+## 1.1 Docker 镜像
+
+适合"不想动宿主机环境""要在容器里复现问题"的场景，昇腾镜像需宿主已装驱动与固件。
+
+```bash
+# 1) 拉取与目标版本对应的官方镜像（tag 形如 mindspore_ascend:<版本>）
+docker pull swr.cn-north-4.myhuaweicloud.com/mindspore/mindspore_ascend:<版本>
+# 2) 启动：挂载数据/代码目录，昇腾场景需挂载设备
+docker run -it --rm -v /data:/data -v $PWD:/work -w /work \
+  --device=/dev/davinci0 --device=/dev/davinci_manager \
+  --device=/dev/devmm_svm --device=/dev/hisi_hdc \
+  swr.cn-north-4.myhuaweicloud.com/mindspore/mindspore_ascend:<版本> bash
+# 3) 容器内自检
+python -c "import mindspore as ms; print(ms.__version__); ms.run_check()"
+```
+
+- 镜像 tag（版本号、Ascend/GPU 变体、Python 版本）以官网"安装 → Docker"小节列出的清单为准；**不要用 `latest` 做基线实验**。
+- 容器内同样要 `source /usr/local/Ascend/cann/set_env.sh`（镜像一般已配好 `ASCEND_HOME_PATH`）。
+- 镜像里的 CANN 版本与宿主驱动有配套要求，跨版本宿主容易报驱动不匹配。
+- 官方入口：https://www.mindspore.cn/install
+
+## 1.2 源码编译
+
+需要改框架代码、调试算子或使用未发布补丁时用源码编译（耗时长，作为最后手段）。
+
+```bash
+git clone https://atomgit.com/mindspore/mindspore.git -b v2.11.0
+cd mindspore
+pip install -r requirements.txt
+# Ascend：先 source CANN set_env.sh
+bash build.sh -e ascend -j8          # GPU 用 -e gpu，CPU 用 -e cpu
+pip install output/mindspore-*.whl    # 产物在 output/ 下
+```
+
+- `-j` 为并行编译任务数；内存不足时降到 `-j4`，否则易被 OOM killer 杀掉。
+- 编译环境比 pip 安装更严格：GCC 9.5.0-11.3.0、CMake、Python 3.10-3.12 必须匹配，否则报错信息会很靠后。
+- 官方入口：https://www.mindspore.cn/install （"源码编译"小节）、仓库 https://atomgit.com/mindspore/mindspore
+
+## 1.3 离线安装
+
+内网/无外网环境的标准做法：在有网机器上准备好 **whl 包 + 依赖包**，整体拷贝过去。
+
+```bash
+# 有网机器（Python 版本、CPU 架构需与目标机一致）
+pip download mindspore==2.11.0 -d ./mindspore_pkgs \
+    -i https://repo.mindspore.cn/pypi/simple --trusted-host repo.mindspore.cn
+pip download -r requirements.txt -d ./mindspore_pkgs   # 若走源码编译路线
+
+# 目标机（离线）
+pip install --no-index --find-links=./mindspore_pkgs mindspore==2.11.0
+```
+
+**whl 包怎么拿**：
+
+1. 官网"安装"页按版本 + 平台（Ascend/GPU/CPU）+ Python 版本选包，直接下载 `.whl`（Ascend 包通常不在公共 PyPI，必须走这条路）；
+2. 或 `pip download mindspore==2.11.0 --no-deps -d ./pkgs` 只取主包。
+
+**依赖清单怎么拿**（任选其一）：
+
+```bash
+pip show mindspore | grep -i requires      # 打印 Requires 行，最轻量
+pip download mindspore==2.11.0 -d ./pkgs   # 连依赖一起下载，最稳妥
+pipdeptree -p mindspore                    # 已装环境里看依赖树
+```
+
+- `pip download` 必须带 `--python-version`/`--platform`（或在与目标机同构的机器上执行），否则会下到不匹配的 wheel。
+- 目标机安装完成后用第 2 节的冒烟脚本验证，不要只看 `pip install` 成功。
+
+## 1.4 多版本共存
+
+MindSpore 不支持和其它版本装在同一环境里（同名包会互相覆盖），正确做法是**一版本一环境**：
+
+```bash
+# venv：每个版本一个目录
+python3.10 -m venv ~/envs/ms211 && source ~/envs/ms211/bin/activate
+pip install mindspore==2.11.0 -i https://repo.mindspore.cn/pypi/simple --trusted-host repo.mindspore.cn
+
+# conda：按版本建环境
+conda create -n ms211 python=3.10 -y && conda activate ms211
+```
+
+- 切换版本只切环境，不要 `pip install --force-reinstall` 覆盖当前环境。
+- 同一台机器多版本时，CANN 版本是共享的：不同 MindSpore 版本若要求不同 CANN，需分开容器/机器。
+- 校验当前环境：`python -c "import mindspore as ms; print(ms.__version__, ms.__file__)"`，确认 `__file__` 落在预期环境目录。
+- 脚本里不要硬编码 `PYTHONPATH` 指向某个版本的 site-packages，否则会绕过环境隔离。
+
 ## 2. 冒烟验证
 
 ```python
