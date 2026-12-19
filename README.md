@@ -6,15 +6,36 @@ yuyan-skills 是一个包含多种技能的集合。
 
 ## Installation
 
-```bash
-pnpx skills add allenli178/skills --skill='*'
-```
-
-or to install all of them globally:
+需要 **Node.js ≥ 22.20**，安装通过 [skills](https://github.com/vercel-labs/skills) CLI 完成（命令为 `npx skills`）。
 
 ```bash
-pnpx skills add allenli178/skills --skill='*' -g
+# 整仓安装：fastmcp-mcp-builder、mindspore、tech-evaluator
+npx skills add allenli178/yuyan-skills --skill '*'
+
+# 只装 MindSpore 技能（含其 references、5 个子技能与 examples）
+npx skills add allenli178/yuyan-skills --skill mindspore
 ```
+
+- 默认装到**当前项目**（`./<agent>/skills/<name>`；未指定 Agent 时先落到 `./.agents/skills/` 再向各 Agent 目录建符号链接），加 `-g` 装到**用户目录**（`~/<agent>/skills/`，跨项目可用）。
+- `-a` 指定 Agent（如 `-a claude-code -a codex`，`-a '*'` 为全部 Agent）；`-y` 跳过确认，便于 CI。
+- 只看有哪些技能、不安装：`npx skills add allenli178/yuyan-skills --list`。
+- 装到全局并指定 Agent：
+
+```bash
+npx skills add allenli178/yuyan-skills --skill mindspore -g -a claude-code -y
+```
+
+**关于 5 个子技能**：`mindspore-model-development`、`mindspore-data-processing`、`mindspore-custom-operator`、`mindspore-torch-migration`、`mindspore-performance-tuning` 都**随主技能 `mindspore` 一起安装**（位于安装目录的 `skills/` 下），GitHub 源不会单独发现它们。需要单独安装子技能时，用**本地路径源**：
+
+```bash
+# 先克隆仓库，再按名字或通配选中子技能
+git clone https://github.com/allenli178/yuyan-skills.git
+npx skills add ./yuyan-skills --skill 'mindspore-*'
+npx skills add ./yuyan-skills --skill mindspore-data-processing
+```
+
+- 固定版本（需仓库先打 tag）：`npx skills add allenli178/yuyan-skills@v1.2.0 --skill mindspore`；也可写完整 40 位 commit sha，短 sha 会被当作技能名而匹配失败。
+- 安装后核对：`npx skills list` 查看已装技能；项目内会生成 `skills-lock.json`，`npx skills check` 可检查上游更新或本地改动。
 
 Learn more about the CLI usage at [skills](https://github.com/vercel-labs/skills).
 
