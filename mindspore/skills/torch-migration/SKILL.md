@@ -1,0 +1,245 @@
+---
+name: mindspore-torch-migration
+description: PyTorch → MindSpore 2.x 框架迁移子技能。用于把 torch 模型与训练脚本改写为 MindSpore 写法：nn.Module→nn.Cell、forward→construct、backward→value_and_grad、DataLoader→mindspore.dataset、DDP→数据并行、AMP→amp 接口，并完成权重转换与数值对齐。当用户提出 torch 代码迁移、API 对照、权重转换或迁移后精度不一致时使用。
+version: 1.0.0
+author: YuYan
+---
+
+# PyTorch → MindSpore 迁移
+
+> 所属总技能：[mindspore](../../SKILL.md)。迁移完成后需要提速/多卡时，转 [performance-tuning](../performance-tuning/SKILL.md)。
+
+## 1. 目标
+
+把可运行的 PyTorch 训练工程等价改写为 MindSpore 2.x 工程，并用**可量化的对齐手段**证明迁移正确：逐层输出一致、单步 loss 一致、训练曲线趋势一致。
+
+## 2. 适用与不适用
+
+**适用**
+
+- `torch.nn.Module` 网络、训练/评估脚本、`DataLoader` 管道、`DistributedDataParallel`、`torch.cuda.amp` 的迁移。
+- 已有 PyTorch 权重（`.pt`/`.pth`）需要转换到 MindSpore `.ckpt`。
+- 迁移后精度/收敛异常的原因定位。
+
+**不适用**
+
+- 只在 PyTorch 内做优化 → 不属于本技能范围。
+- 迁移后需要自定义算子补齐 → 转 [custom-operator](../custom-operator/SKILL.md)。
+
+## 3. 输入信息
+
+1. PyTorch 版本、模型规模（层数/参数量）、是否有自定义算子/第三方扩展。
+2. 迁移范围：仅推理，还是训练全流程。
+3. 目标硬件（Ascend/GPU/CPU）与 MindSpore 版本。
+4. 是否已有可用的 PyTorch 基线输出（logits、loss、指标），用于对齐。
+
+## 4. 三种迁移策略
+
+| 策略 | 做法 | 优点 | 风险 |
+|---|---|---|---|
+| 手工重写（推荐） | 按模块逐个改写 | 可控、可优化、可读 | 工作量大 |
+| 半自动脚本转换 | MindSpore Dev Toolkit 的 MindConverter 类工具 | 快速出初稿 | 生成代码质量不稳定，仍需手工修 |
+| ONNX 中转 | 从 ONNX 导入 | 省去结构改写 | 算子覆盖差、训练不可用 |
+
+> ⚠️ 待核实：`mindconverter` 等半自动工具在 MindSpore 2.x 的维护状态与可用版本（1.x 时期能力较完整，2.x 请以 Dev Toolkit 文档为准）。
+
+## 5. 迁移工作流
+
+### 步骤 1：盘点 API 使用点
+
+在 PyTorch 工程中检索并列出：
+
+```bash
+grep -rn "torch\.\|from torch\|F\." --include=*.py .
+```
+
+按类别归类：张量操作、`nn` 层、损失、优化器、数据加载、分布式、混合精度、保存加载、编译/导出。**每一类都去映射表确认对应写法**（见 [api-mapping.md](./references/api-mapping.md)）。
+
+### 步骤 2：网络结构改写
+
+```python
+# PyTorch
+import torch.nn as nn
+
+class Net(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.fc = nn.Linear(128, 10)
+
+    def forward(self, x):
+        return self.fc(x)
+```
+
+```python
+# MindSpore
+from mindspore import nn
+
+class Net(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.fc = nn.Dense(128, 10)
+
+    def construct(self, x):
+        return self.fc(x)
+```
+
+对应关系：`nn.Module`→`nn.Cell`、`forward`→`construct`、`nn.Linear`→`nn.Dense`、`nn.Conv2d`→`nn.Conv2d`、`nn.BatchNorm2d`→`nn.BatchNorm2d`、`nn.ReLU`→`nn.ReLU`、`nn.Sequential`→`nn.SequentialCell`。
+
+### 步骤 3：逐模块数值对齐（关键步骤）
+
+不要等整个模型改完才验证。每改完一个子模块就做一次对齐：
+
+```python
+import numpy as np
+
+# 同一份输入，分别喂给 torch 模块与 mindspore 模块，比较输出
+np.testing.assert_allclose(ms_out, torch_out, rtol=1e-4, atol=1e-5)
+```
+
+- 输入用固定的 `numpy` 数组，**不要各自随机**。
+- 含 `BatchNorm`/`Dropout` 的模块先切到推理模式对比，再对比训练模式（统计量会引入差异）。
+- 首层就对不上时优先查：输入 layout（NCHW/NHWC）、padding、dtype、权重是否真的转换成功。
+
+### 步骤 4：训练循环改写
+
+```python
+# PyTorch
+optimizer.zero_grad()
+logits = model(data)
+loss = loss_fn(logits, label)
+loss.backward()
+optimizer.step()
+```
+
+```python
+# MindSpore
+def forward_fn(data, label):
+    logits = net(data)
+    return loss_fn(logits, label), logits
+
+grad_fn = ms.value_and_grad(forward_fn, None, optimizer.parameters, has_aux=True)
+
+def train_step(data, label):
+    (loss, _), grads = grad_fn(data, label)
+    optimizer(grads)          # 无需 zero_grad，weight_decay 在优化器内
+    return loss
+```
+
+- `optimizer.zero_grad()` 在 MindSpore 中**不存在也不需要**。
+- `weight_decay` 写在优化器构造参数中，不要再加到 loss。
+- `torch.no_grad()` 没有直接对应：推理用 `net.set_train(False)`，局部阻断梯度用 `ops.stop_gradient(x)`。
+- 详细改写（含学习率调度、梯度裁剪、分布式）见 [training-loop-migration.md](./references/training-loop-migration.md)。
+
+### 步骤 5：数据管道改写
+
+| PyTorch | MindSpore |
+|---|---|
+| `torch.utils.data.Dataset` | 自定义类实现 `__getitem__`/`__len__` + `ds.GeneratorDataset` |
+| `DataLoader(dataset, batch_size, shuffle, num_workers)` | `GeneratorDataset(..., shuffle=True, num_parallel_workers=n)` + `.batch()` |
+| `collate_fn` | `dataset.batch(..., per_batch_map=...)` 或在 Dataset 内处理 |
+| `transforms.Compose` | `ds.vision.*` / `ds.transforms.*` 组成的 `operations` 列表 |
+
+注意：MindSpore 数据管道默认由 C++ 侧执行，`map` 中的操作尽量用内置 transform；纯 Python 逻辑需要 `python_multiprocessing=True`。细节见 [model-development/references/data-pipeline.md](../model-development/references/data-pipeline.md)。
+
+### 步骤 6：权重转换
+
+```python
+import numpy as np
+import torch
+import mindspore as ms
+
+torch_sd = torch.load("model.pth", map_location="cpu")
+
+new_params = []
+for name, tensor in torch_sd.items():
+    new_params.append({"name": name, "data": ms.Tensor(tensor.detach().numpy())})
+
+ms.save_checkpoint(new_params, "model.ckpt")
+```
+
+- 键名必须与 MindSpore 网络中 `parameters_dict()` 的键一致（形如 `features.0.weight`）。层名改了就要同步改键名。
+- 形状不一致时不要盲目转置：先确认是**命名差异**还是**真实布局差异**（如 `Conv2d` 权重布局、`Dense` 的 `(out, in)`）。
+- 转换后立即加载并检查：
+
+```python
+param_dict = ms.load_checkpoint("model.ckpt")
+not_loaded, not_in_ckpt = ms.load_param_into_net(net, param_dict)
+assert not not_loaded and not not_in_ckpt, (not_loaded, not_in_ckpt)
+```
+
+### 步骤 7：整体验收
+
+见第 7 节。
+
+## 6. 关键语义差异速查
+
+| 项 | PyTorch | MindSpore 2.x | 影响 |
+|---|---|---|---|
+| 前向方法 | `forward` | `construct` | 不改名不生效 |
+| BatchNorm 动量 | `moving = (1-m)*moving + m*batch`，默认 0.1 | `moving = m*moving + (1-m)*batch`，默认 0.9 | 直接照搬会导致统计量更新速度不同；迁移时设 `momentum=1-torch_momentum` |
+| Conv2d padding | `padding=0` 默认 | `pad_mode="same"` 默认 | 输出尺寸不一致，必须显式写 `pad_mode="pad", padding=p` |
+| 维度参数名 | `dim` | 多数算子用 `axis` | `ops.softmax(x, axis=-1)` |
+| 原地操作 | 常见（`relu_`、`add_`） | 图模式不支持原地改写 | 改为函数式写法 |
+| 形状变换 | `x.view(...)` | `ops.reshape(x, shape)` / `x.reshape(...)` | `view` 语义依赖内存连续性，MindSpore 不保证 |
+| 截断梯度 | `x.detach()` | `ops.stop_gradient(x)` | — |
+| 训练/推理切换 | `model.train()/eval()` | `net.set_train(True/False)` | 影响 Dropout/BN |
+| 参数遍历 | `model.parameters()` | `net.trainable_params()` / `net.get_parameters()` | 优化器只应更新可训练参数 |
+| 权重存取 | `state_dict()`/`load_state_dict()` | `parameters_dict()`/`load_param_into_net` | 键名规则不同 |
+| 优化器 | `torch.optim.Adam(params, lr, weight_decay)` | `nn.Adam(params, learning_rate, weight_decay=...)` | 参数名 `lr`→`learning_rate` |
+| 分布式 | `DistributedDataParallel(model)` | 不包装模型，改用 `parallel_mode=DATA_PARALLEL` + `init()` | 见性能技能 |
+| 混合精度 | `autocast` + `GradScaler` | `amp.auto_mixed_precision` / `amp.build_train_network` + loss scale | 见性能技能 |
+| 设备迁移 | `model.to("cuda")` | `ms.set_context(device_target=...)` | MindSpore 不做显式 `.to(device)` |
+| 随机种子 | `torch.manual_seed` | `ms.set_seed` | 两边随机序列不同，不可逐位对比随机结果 |
+
+完整 API 对照见 [api-mapping.md](./references/api-mapping.md)。
+
+## 7. 验收标准
+
+按顺序全部通过才算迁移完成：
+
+1. **结构对齐**：参数名/形状一一对应，`load_param_into_net` 无残留。
+2. **逐层对齐**：关键子模块输出 `allclose`（fp32：`atol=1e-5`；fp16：`atol=1e-3`）。
+3. **单步对齐**：同一 batch 上 loss 相对误差 < 1%（混合精度场景放宽）。
+4. **趋势对齐**：跑 1~3 epoch，loss 曲线趋势与指标量级一致。
+5. **功能对齐**：推理脚本、导出模型、评估指标与基线一致。
+6. **性能可接受**：给出 step 耗时对比；不达标转性能技能。
+
+## 8. 输出模板
+
+```markdown
+## 迁移结论
+[整体可迁移性，主要风险点]
+
+## 映射方案
+| PyTorch | MindSpore | 备注 |
+|---|---|---|
+| nn.Linear | nn.Dense | 参数名 in/out_channels |
+
+## 关键改写
+[网络、训练循环、数据管道、权重转换的代码]
+
+## 对齐结果
+- 逐层：<模块名> max_abs_err=...
+- 单步 loss：torch=... / ms=...
+- 1 epoch 指标：torch=... / ms=...
+
+## 遗留问题
+- [不支持的算子/需要自定义算子的位置]
+
+## 待核实
+- [⚠️ 待核实 条目]
+```
+
+## 9. 自检
+
+- [ ] 已完整盘点 torch API 使用点，无遗漏项。
+- [ ] 每个子模块都有对齐证据，不是只看最终 loss。
+- [ ] BN 动量、Conv padding、axis/dim 三类语义差异已逐项确认。
+- [ ] 权重转换后 `load_param_into_net` 无未加载/多余参数。
+- [ ] 图模式下的禁止写法（NumPy、print、in-place）已清理。
+- [ ] 未把"能跑"当作"迁移正确"。
+
+## 10. 参考文件
+
+- [api-mapping.md](./references/api-mapping.md)：分门别类的 PyTorch ↔ MindSpore API 对照与差异说明。
+- [training-loop-migration.md](./references/training-loop-migration.md)：训练循环、优化器/调度器、数据加载、分布式与 AMP 的完整改写示例。
