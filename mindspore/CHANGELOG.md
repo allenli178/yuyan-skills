@@ -37,6 +37,7 @@
 - `skills/data-processing/references/data-pipeline.md` 增补 MindRecord 生成与回读（schema、`FileWriter`、`Dataset.save`/`*ToMR`、`MindDataset` 校验）。
 - `references/environment-and-versions.md` 增补 Docker、源码编译、离线安装、多版本共存四类安装方式。
 - 仓库根 `scripts/check_skill_docs.py`：frontmatter、代码围栏、表格列数、相对链接、待核实双向一致性校验。
+- `examples/quickstart-train/`：最小可运行训练工程（`dataset.py` 合成数据、`train.py` 训练+评估+ckpt 校验、`requirements.txt`），默认 Ascend→GPU→CPU 自动降级，配 `examples/README.md`。
 
 ### 修改
 

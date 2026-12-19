@@ -1,8 +1,9 @@
 ---
 name: mindspore
 description: MindSpore（昇思）2.11.0 开发总入口与子技能路由，包含五个子技能：mindspore-model-development（网络与训练闭环）、mindspore-data-processing（dataset 数据集加载、数据管道、sampler、数据增强、batch 组装）、mindspore-custom-operator（Ascend C 自定义算子、ops.Custom、msopgen）、mindspore-torch-migration（PyTorch 迁移、mindspore.mint）、mindspore-performance-tuning（图模式、混合精度、分布式并行、Profiler）。当用户提到 MindSpore、昇思、Ascend/NPU 训练、dataset 与数据管道、sampler、数据增强、CANN 自定义算子、msopgen、ops.Custom、torch 模型迁移昇腾、MindSpore 分布式并行或混合精度时使用。
-version: 1.0.0
+version: 1.1.0
 author: YuYan
+license: MIT (完整条款见仓库根 LICENSE.md)
 ---
 
 # MindSpore 2.11.0 开发技能
@@ -120,6 +121,7 @@ author: YuYan
 | [dynamic-shape.md](./references/dynamic-shape.md) | 动态 shape 全链路：数据侧可变 batch → `jit(dynamic=1)` → 导出 → Lite |
 | [skills/data-processing/SKILL.md](./skills/data-processing/SKILL.md) | 数据加载、transform、sampler、batch 组装、数据侧性能与多卡分片 |
 | [skills/torch-migration/references/api-mapping.md](./skills/torch-migration/references/api-mapping.md) | PyTorch ↔ MindSpore API 映射总表（迁移与日常开发均可查） |
+| [examples/quickstart-train/](./examples/quickstart-train/) | 最小可运行训练示例（合成数据，无昇腾时自动降级 CPU），一行命令验证环境与写法 |
 
 ## 6. 典型组合场景
 

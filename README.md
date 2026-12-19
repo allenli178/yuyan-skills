@@ -74,6 +74,9 @@ MindSpore（昇思）开发技能集合，涵盖模型开发与训练、数据�
 
 - **SKILL.md**: 技能说明文档（总入口与子技能路由）
 
+- **examples/**: 可运行示例
+  - `quickstart-train/`: 最小训练工程（`dataset.py` + `train.py` + `requirements.txt`），合成数据、自动降级 CPU，一行命令验证环境与写法
+
 - **版本基线**: MindSpore 2.11.0（CANN 9.0.x/9.1.x/9.2.x，Python 3.10-3.12）
 
 

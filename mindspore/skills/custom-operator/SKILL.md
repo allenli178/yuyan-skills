@@ -1,8 +1,9 @@
 ---
 name: mindspore-custom-operator
 description: MindSpore 2.11.0 自定义算子开发子技能。覆盖 Ascend C 算子实现（op_host/op_kernel）、算子原型 JSON、msopgen 与 custom_compiler 编译部署、ops.Custom（aot/pyfunc）与 CustomOpBuilder 调用、报错调试。当内置算子不满足需求、需要写昇腾 kernel、扩展 ops、或排查自定义算子编译/运行错误时使用。
-version: 1.0.0
+version: 1.1.0
 author: YuYan
+license: MIT (完整条款见仓库根 LICENSE.md)
 ---
 
 # 自定义算子开发（Ascend C / ops.Custom）
