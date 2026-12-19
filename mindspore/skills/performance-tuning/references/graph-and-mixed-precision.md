@@ -1,67 +1,86 @@
-# 图模式、编译优化与混合精度
+# 图模式、编译优化与混合精度（MindSpore 2.11.0）
 
 ## 1. 编译层：`mode` 与 `jit_level`
 
 ```python
 import mindspore as ms
 
-ms.set_context(
-    mode=ms.GRAPH_MODE,
-    device_target="Ascend",
-    jit_config={"jit_level": "O2"},
-)
+ms.set_device("Ascend", 0)                        # 2.11：设备 + 卡号
+ms.set_context(mode=ms.GRAPH_MODE,
+               jit_config={"jit_level": "O1"})
 ```
 
 | `jit_level` | 含义 | 适用 |
 |---|---|---|
 | `O0` | 关闭非必要优化，逐算子执行 | 调试、自定义算子、动态 shape 保底 |
 | `O1` | 使能常用优化与自动算子融合，仍逐算子执行 | 通用训练起点 |
-| `O2` | 图下沉（整图下发到 device），可做大粒度图优化（图融合、通信融合、UB 融合）并消除 host 调度开销 | 静态 shape、追求吞吐的训练 |
+
+> **2.11 变化**：`jit_level="O2"`（图下沉）**自 2.9.0 起弃用**，2.11 的 `jit_level` 只接受 `O0`/`O1`。需要原来的"整图下沉"效果时，用 `JitConfig` 的 `exc_mode`：
+
+```python
+ms.set_context(mode=ms.GRAPH_MODE,
+               jit_config={"jit_level": "O1", "exc_mode": "sink"})
+```
+
+`exc_mode` 取值：`auto`（框架自选）/`sink`（整图下发，仅昇腾）/`no_sink`（逐算子异步下发）。
 
 要点：
 
-- `O2` 要求 **静态 shape**；动态 shape 只能用 `O0`/`O1`。
-  > ⚠️ 待核实：`O1` 对动态 shape 的具体限制（是否允许 batch 维变化），以及各版本"默认 `jit_level`"的取值（官方说明为：未设置时由框架按产品类型自动选择，Atlas 训练产品为 O2，其余为 O0）。
-- 网络初始化后不要切换 `jit_level`。
+- 下沉（`exc_mode="sink"`）要求 **静态 shape**；动态 shape 用 `O0`/`O1`，并可用 `ms.jit(dynamic=1)` 让框架自动检测 shape 变化。
+  > ⚠️ 待核实：`O1` 对动态 shape 的具体限制（是否允许 batch 维变化），以及 `jit(dynamic=1)` 与 `exc_mode="sink"` 是否互斥，需按目标版本实测。
+- 网络初始化后不要切换 `jit_level` / `exc_mode`。
 - 自定义算子在昇腾上建议固定 `O0`，见 [custom-operator](../../custom-operator/SKILL.md)。
 
 ## 2. 图算融合
 
-```python
-ms.set_context(enable_graph_kernel=True)
-# 或使用更细粒度控制（优先级高于 enable_graph_kernel）
-ms.set_context(graph_kernel_flags="--opt_level=2")
+> **2.11 变化**：`ms.set_context(enable_graph_kernel=True)` 已**不在** 2.11 的 `set_context` 参数表中；融合策略改由环境变量 `MS_DEV_GRAPH_KERNEL_FLAGS` 控制。
+
+```bash
+# 设置融合策略（默认 opt_level=2）
+export MS_DEV_GRAPH_KERNEL_FLAGS="--opt_level=2"
+# 只看关键过程（生成 graph_kernel_dump 目录）
+export MS_DEV_GRAPH_KERNEL_FLAGS="--opt_level=2 --dump_as_text"
+# 临时禁止某些算子参与融合，用于定位精度问题
+export MS_DEV_GRAPH_KERNEL_FLAGS="--disable_cluster_ops=MatMul,Add"
 ```
 
-- `opt_level`：0 关闭、1 基础算子融合、2 增加 CSE/算术简化等、3 更激进（可能不稳定）。
+- 可配置项包括 `opt_level`、`enable_expand_ops`、`disable_expand_ops`、`enable_cluster_ops`、`disable_cluster_ops`、`disable_fusion_pattern`、`enable_pass`、`disable_pass`、`dump_as_text`、`path`（读 json 配置）。
 - 图算融合主要收益在 elementwise 链、reduce、broadcast 组合场景。
-- 出现精度异常或编译失败时，先把 `opt_level` 降到 1 或关闭，确认是否融合导致。
+- 出现精度异常或编译失败时，先降 `opt_level` 或 `--disable_cluster_ops` 排除融合因素。
+- 动态图侧另有 `MS_DEV_PYNATIVE_FUSION_FLAGS`（如 `--opt_level=1 --enable_ops=MatMul`）。
+  > ⚠️ 待核实：2.11 下，图算融合是否默认开启（2.10 版本说明提到"协同图算融合"升级），以及 `enable_graph_kernel` 是否仍被兼容，需在目标环境实测。
 
 ## 3. 编译缓存
 
-```python
-ms.set_context(enable_compile_cache=True, compile_cache_path="./compile_cache")
+```bash
+export MS_COMPILER_CACHE_ENABLE=1
+export MS_COMPILER_CACHE_PATH=./compile_cache
 ```
 
 - 首次运行生成与硬件无关的编译缓存（MINDIR），后续同脚本可直接加载，减少启动编译时间。
 - 仅当网络脚本未变化时有效；脚本改动检测不完整，改动后建议清缓存。
 - 缓存目录会按 `rank_${rank_id}` 分目录。
 
-## 4. 昇腾精度模式（推理/整网粒度）
+> **2.11 变化**：`set_context(enable_compile_cache=True, compile_cache_path=...)` 仍可用，但官方建议改用上面两个环境变量。
+
+## 4. 昇腾精度模式（整网粒度）
 
 ```python
-ms.set_context(device_target="Ascend",
-               ascend_config={"precision_mode": "allow_mix_precision"})
+import mindspore as ms
+
+ms.device_context.ascend.op_precision.precision_mode("allow_mix_precision")
 ```
 
 | `precision_mode` | 行为 |
 |---|---|
-| `force_fp16` | 算子同时支持 fp16/fp32 时选 fp16（推理默认） |
+| `force_fp16` | 算子同时支持 fp16/fp32 时选 fp16 |
 | `allow_fp32_to_fp16` | 矩阵类用 fp16，矢量类保持原精度 |
 | `allow_mix_precision` | 按内置策略自动把部分算子降到 fp16/bf16 |
-| `must_keep_origin_dtype` | 保持原图精度 |
+| `must_keep_origin_dtype` | 保持原图精度（**2.11 框架默认**） |
 | `force_fp32` | 矩阵算子输入 fp16 时强制 fp32 输出 |
 | `allow_fp32_to_bf16` / `allow_mix_precision_fp16` / `allow_mix_precision_bf16` | bf16 / fp16 变体 |
+
+> **2.11 变化**：`set_context(ascend_config={"precision_mode": ...})` 已标注弃用，改用 `ms.device_context.ascend.op_precision.precision_mode(...)`；框架默认值在 2.11 文档中为 **`must_keep_origin_dtype`**（旧文档常写 `force_fp16`），排查"为什么没有自动降精度"时先确认这一项。
 
 先确认 `precision_mode` 与框架侧 AMP 的关系：**二者是不同层次的开关**，不要同时开启后归因不清。
 
@@ -91,13 +110,17 @@ train_net = ms.amp.build_train_network(net, optimizer, loss_fn,
 | `O1` | 仅白名单内 Cell/算子转低精度，其余保持原精度 |
 | `O2` | 黑名单外全部转低精度（BatchNorm/LayerNorm 等保持 fp32） |
 | `O3` | 全网转低精度 |
+| `auto`（2.11 新增，实验性） | 按算子名单处理：`auto_whitelist` 转低精度、`auto_blacklist` 保 fp32、`promote_list` 提升到输入中最高精度浮点类型、其余沿用输入类型 |
 
-内置黑白名单（官方列出）：
+`auto` 名单（2.11 官方列出，节选）：
 
-- 白名单示例：`Conv1d/2d/3d`、`Conv*Transpose`、`Dense`、`LSTMCell`、`RNNCell`、`GRUCell`、`ops.MatMul`、`ops.BatchMatMul`、`PReLU`、`ReLU`、`Ger`。
-- 黑名单：`BatchNorm1d/2d/3d`、`LayerNorm`。
+- `auto_whitelist`：`Conv2D/Conv3D/Conv2DTranspose/Convolution`、`MatMul`、`BatchMatMul`、`Dense`、`PReLU`、`Einsum`、`Addmm/Addbmm/Addmv/Baddbmm/Mv` 等。
+- `auto_blacklist`：`Pow`、`Exp`、`Log`、`Log2/Log10/Log1p`、`Reciprocal`、`Rsqrt`、`Tan`、`Softplus`、`LayerNorm`、`BatchNorm`、`GroupNorm`、`KLDivLoss`、`Softmax`、`LogSoftmax`、`CumSum/CumProd`、`Norm`、`NLLLoss` 等。
+- `promote_list`：`Addcdiv`、`Addcmul`、`Cross`、`Dot`、`GridSampler2D/3D`、`BiasAdd`、`AddN`、`Concat`。
 
-工程建议：**从 `O2` 开始**（BN 保持 fp32，数值更稳），不达标再考虑 `O3`；`O1` 用于只想加速部分算子的保守场景。
+> **2.11 变化**：`amp_level` / `level` 新增 `"auto"`（实验性 API）。使用注意：① 网络输出可能是低精度类型，loss 计算前可能需要手动 `astype(mstype.float32)`；② Cell 上配置的 `to_float` 优先级高于 `auto`；③ 仍需遵守"不要重复转换"的约束。
+
+工程建议：**从 `O2` 开始**（BN 保持 fp32，数值更稳），不达标再考虑 `O3` 或 `auto`；`O1` 用于只想加速部分算子的保守场景。
 
 ### 5.3 关键禁忌
 
@@ -129,17 +152,17 @@ train_net = nn.TrainOneStepWithLossScaleCell(net_with_loss, optimizer,
 loss, overflow, scaling_sens = train_net(data, label)
 ```
 
-> ⚠️ 待核实：`FixedLossScaleUpdateCell`/`DynamicLossScaleUpdateCell` 的签名（是否需要 `scale_factor`/`scale_window`）在 2.x 小版本间是否一致，用前查 API 页。
+> ⚠️ 待核实：`FixedLossScaleUpdateCell`/`DynamicLossScaleUpdateCell` 的签名（是否需要 `scale_factor`/`scale_window`）在 2.11 是否与旧版一致，用前查 API 页。
 
 ## 7. 溢出（NaN/Inf）排查
 
-1. **打开溢出检测**：
+1. **利用框架返回的 overflow 标志**：`nn.TrainOneStepWithLossScaleCell` 会返回 `overflow`，可在训练循环里计数并打印首次溢出的 step。
 
-```bash
-export MS_ASCEND_CHECK_OVERFLOW_MODE=INFNAN_MODE
+```python
+loss, overflow, scaling_sens = train_net(data, label)
+if overflow:
+    print("overflow at this step, loss scale =", scaling_sens)
 ```
-
-> ⚠️ 待核实：该环境变量的合法取值（如 `SATURATION_MODE` / `INFNAN_MODE`）及生效版本。
 
 2. **缩小范围**：固定输入与权重，逐层打印/对比 fp32 与 fp16 输出，找到第一个偏离层。
 3. **常见溢出点**：`exp`、`log`、除法、`softmax`（大 logits）、`LayerNorm`、大 reduction、fp16 累加。
@@ -148,6 +171,8 @@ export MS_ASCEND_CHECK_OVERFLOW_MODE=INFNAN_MODE
    - 提高/降低 loss scale，或改用动态 scale；
    - 计算前做数值稳定处理（减最大值、加 eps）；
    - 关键归约用 fp32 累加。
+
+> ⚠️ 待核实：`MS_ASCEND_CHECK_OVERFLOW_MODE` 的合法取值与是否仍生效——2.11 的环境变量清单未收录该变量，建议优先用上面的 overflow 标志与 `MS_ALLOC_CONF` 相关配置。
 
 ## 8. 精度回归
 
@@ -171,8 +196,9 @@ np.testing.assert_allclose(fp16_out, fp32_out, rtol=1e-2, atol=1e-3)
 | 现象 | 可能原因 | 处理 |
 |---|---|---|
 | 开了 AMP 反而更慢 | 重复转换 / 小算子频繁 cast / 带宽瓶颈 | 检查 `amp_level` 是否 O0、合并小算子 |
-| loss 变 NaN | 溢出、scale 过大、fp16 累加 | 开溢出检测、改动态 scale、关键处 fp32 |
+| loss 变 NaN | 溢出、scale 过大、fp16 累加 | 用 overflow 标志定位、改动态 scale、关键处 fp32 |
 | 精度掉点明显 | `O3` 过于激进、BN/LN 被转 fp16 | 改 `O2`，确认黑名单生效 |
-| `jit_level=O2` 报动态 shape 错误 | 输入 shape 不固定 | 固定 shape 或降为 O1 |
-| 图算融合后结果错误 | 融合 pass 与特定算子冲突 | 关闭融合或降 `opt_level` 复测 |
-| 启动极慢 | 每次重新编译 | 开 `enable_compile_cache` |
+| `jit_level="O2"` 直接报错 | 2.11 已不支持 O2 | 改 `O1`；需要下沉时用 `jit_config={"exc_mode": "sink"}` |
+| 图算融合后结果错误 | 融合 pass 与特定算子冲突 | `MS_DEV_GRAPH_KERNEL_FLAGS` 降 `opt_level` 或 `--disable_cluster_ops` 复测 |
+| 启动极慢 | 每次重新编译 | `MS_COMPILER_CACHE_ENABLE=1` + `MS_COMPILER_CACHE_PATH` |
+| `auto` 等级下 loss 报 dtype 不一致 | `auto` 网络输出为低精度 | 输出显式 `astype(mstype.float32)` |

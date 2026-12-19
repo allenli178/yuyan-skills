@@ -1,6 +1,6 @@
 ---
 name: mindspore-custom-operator
-description: MindSpore 2.x 自定义算子开发子技能。覆盖 Ascend C 算子实现（op_host/op_kernel）、算子原型 JSON、msopgen 与 custom_compiler 编译部署、ops.Custom（aot/pyfunc/hybrid）调用与报错调试。当内置算子不满足需求、需要写昇腾 kernel、扩展 ops、或排查自定义算子编译/运行错误时使用。
+description: MindSpore 2.11.0 自定义算子开发子技能。覆盖 Ascend C 算子实现（op_host/op_kernel）、算子原型 JSON、msopgen 与 custom_compiler 编译部署、ops.Custom（aot/pyfunc）与 CustomOpBuilder 调用、报错调试。当内置算子不满足需求、需要写昇腾 kernel、扩展 ops、或排查自定义算子编译/运行错误时使用。
 version: 1.0.0
 author: YuYan
 ---
@@ -11,7 +11,7 @@ author: YuYan
 
 ## 1. 目标
 
-在 MindSpore 2.x 中补齐内置算子无法表达的计算：完成从**算子原型定义 → kernel 实现 → 编译部署 → 框架内调用 → 正确性与性能验证**的闭环。
+在 MindSpore 2.11.0 中补齐内置算子无法表达的计算：完成从**算子原型定义 → kernel 实现 → 编译部署 → 框架内调用 → 正确性与性能验证**的闭环。
 
 ## 2. 先做决策：是否真的需要自定义算子
 
@@ -19,24 +19,23 @@ author: YuYan
 
 1. **内置算子组合**：`ops.*` 能否用 2~3 个算子组合等价实现？先跑通、量出耗时，再决定是否下沉。
 2. **`func_type="pyfunc"`**（仅 CPU）：用 Python 函数快速验证语义与梯度，作为参照实现。
-3. **`func_type="hybrid"`**（Hybrid DSL，Ascend/GPU/CPU）：用 `@kernel` 写算子脚本，由框架编译，开发成本低。
-4. **Ascend C `func_type="aot"`**（昇腾）：追求极致性能、需要手工 tiling/流水时使用。
+3. **CANN 内置算子接入**：CANN 已提供 aclnn/aclop 算子时，直接用 `ops.Custom(func="aclnnXxx", func_type="aot")` 接入，不必自己写 kernel（接 CANN 内置算子需要 `reg_info`）。
+4. **Ascend C `func_type="aot"`**（昇腾）：追求极致性能、需要手工 tiling/流水时使用；动态图场景优先用 `ops.CustomOpBuilder`。
+
+> **2.11 变化**：`ops.Custom` 的 `func_type` 只支持 `aot` 与 `pyfunc`。2.4 时代用于 Hybrid DSL / AKG / TBE / AICPU / Julia 的 `hybrid`、`akg`、`tbe`、`aicpu`、`julia` 已不在 API 页的支持列表中。
+> ⚠️ 待核实：这些取值在 2.11 运行时是否仍被兼容（API 页写明 `func_type` 不在取值内会抛 `ValueError`），旧工程迁移前请在目标版本实测。
 
 > 自定义算子是实验性能力：`ops.Custom` 官方标注为实验性 API，行为可能随版本调整。生产使用前锁定版本并做回归。
 
-## 3. `func_type` 平台支持矩阵
+## 3. `func_type` 平台支持矩阵（2.11.0）
 
 | `func_type` | Ascend | GPU | CPU | 说明 |
 |---|---|---|---|---|
-| `hybrid` | ✅ | ✅ | ✅ | Hybrid DSL（`@kernel` 装饰的 Python 脚本），默认值 |
-| `akg` | ✅ | ✅ | ✅ | 使用 AKG 编译的算子脚本 |
-| `tbe` | ✅ | ❌ | ❌ | TBE 实现的算子信息注册 |
-| `aot` | ✅（Ascend C，2.3+） | ✅ | ✅ | 预编译动态库/算子包，昇腾侧对应 Ascend C |
+| `aot` | ✅ | ✅ | ✅ | 预编译实现：昇腾对应 Ascend C 算子包，GPU/CPU 对应 `.so` 动态库；默认值已改为 `pyfunc` |
 | `pyfunc` | ❌ | ❌ | ✅ | Python 函数，仅调试/参照 |
-| `aicpu` | ✅ | ❌ | ❌ | AICPU 自定义算子 |
-| `julia` | ❌ | ❌ | ✅ | Julia 脚本 |
+| `hybrid` / `akg` / `tbe` / `aicpu` / `julia` | — | — | — | 2.4 及更早可用，2.11 API 页已移除（见上节待核实项） |
 
-> ⚠️ 待核实：r2.2 的 `ops.Custom` API 页把 `aot` 描述为仅支持 GPU/CPU，而 r2.4.1 的《AOT 类型自定义算子（Ascend 平台）》明确支持 Ascend C，且要求 MindSpore ≥ 2.3.0。以"教程 + 实测"为准，并在目标版本上验证。
+> **2.11 变化**：`aot` 的官方平台列表已明确为 `["GPU", "CPU", "Ascend"]`，不再有"API 页只说 GPU/CPU"的矛盾；`func_type` 的默认值由 `hybrid` 改为 `pyfunc`，因此**显式写 `func_type` 是必须的**。
 
 ## 4. Ascend C 算子开发工作流
 
@@ -104,41 +103,39 @@ python setup.py --op_host_path=<host目录> --op_kernel_path=<kernel目录> \
 import numpy as np
 import mindspore as ms
 from mindspore import nn, ops
-from mindspore.ops import CustomRegOp, DataType
+import mindspore.common.dtype as mstype
 
 
 class AddCustomNet(nn.Cell):
-    def __init__(self, func, out_shape):
+    def __init__(self, func):
         super().__init__()
-        reg_info = CustomRegOp("AddCustom") \
-            .input(0, "x", "required") \
-            .input(1, "y", "required") \
-            .output(0, "z", "required") \
-            .dtype_format(DataType.F16_Default, DataType.F16_Default, DataType.F16_Default) \
-            .target("Ascend") \
-            .get_op_info()
-
-        self.custom_add = ops.Custom(func=func, out_shape=out_shape,
+        # 2.11：Ascend C 算子无需 reg_info；out_shape/out_dtype 为 infer 函数或常量
+        self.custom_add = ops.Custom(func=func,
+                                     out_shape=lambda x, _: x,
                                      out_dtype=lambda x, _: x,
-                                     func_type="aot", bprop=None, reg_info=reg_info)
+                                     func_type="aot")
 
+    @ms.jit(backend="ms_backend")
     def construct(self, x, y):
         return self.custom_add(x, y)
 
 
-ms.set_context(device_target="Ascend", jit_config={"jit_level": "O0"})
+ms.set_device("Ascend", 0)
+ms.set_context(mode=ms.GRAPH_MODE, jit_config={"jit_level": "O0"})
 
 # Python 侧 infer shape
-net = AddCustomNet("AddCustom", lambda x, _: x)
-# 或 C++ 侧 infer shape：func 写成 "<infer.cc路径>:AddCustom"，out_shape 传 None
-# net = AddCustomNet("./infer_file/add_custom_infer.cc:AddCustom", None)
+net = AddCustomNet("AddCustom")
+# 或 C++ 侧 infer shape：func 写成 "<infer.cc路径>:AddCustom"，out_shape/out_dtype 传 None
+# net = AddCustomNet("./infer_file/add_custom_infer.cc:AddCustom")
 
 x = np.ones([8, 2048]).astype(np.float16)
 y = np.ones([8, 2048]).astype(np.float16)
 print(net(ms.Tensor(x), ms.Tensor(y)).shape)
 ```
 
-> 昇腾侧自定义算子建议 `jit_config={"jit_level": "O0"}`（官方样例即如此），避免图下沉阶段与自定义算子的 IR 定义冲突。
+- 接入 **CANN 内置算子**（如 `aclnnCast`、`aclnnMul`）时同样用 `func_type="aot"`，此时需要 `CustomRegOp` 生成 `reg_info`；自己用 Ascend C 开发的算子不需要。
+- 昇腾侧自定义算子建议 `jit_config={"jit_level": "O0"}`（官方样例即如此），避免优化阶段与自定义算子的 IR 定义冲突。2.11 中 `jit_level` 只有 `O0`/`O1`，不要写 `O2`。
+- **动态图场景**：官方建议改用 `ops.CustomOpBuilder`（见 [ascendc-workflow.md](./references/ascendc-workflow.md) 第 8 节），且当前动态图只支持输入输出均为 Tensor 类型，静态图 `O0/O1` 无此限制。
 
 ### 步骤 7：验证
 
@@ -148,6 +145,8 @@ print(net(ms.Tensor(x), ms.Tensor(y)).shape)
 4. **多规格**：覆盖 JSON 中声明的每种 dtype/format 组合，至少各测一次。
 
 ## 5. 三条硬约束（最高频错误来源）
+
+以下三条**仅在传入 `reg_info` 时成立**（即 `ops.Custom` 接入 CANN 内置算子，或 2.4 时代用 `reg_info` 注册自研算子的写法）；纯 Ascend C 算子包由算子信息库自描述，不需要 `reg_info`。
 
 1. **名称一致**：`CustomRegOp("<OpName>")`、`ops.Custom(func="<OpName>")`、kernel 入口函数名、算子原型中的 `op` 必须完全一致。
 2. **输入输出名称一致**：`reg_info` 里的 `input/output` 名必须与 `op_host` 原型定义中的名字逐字相同（例如原型写 `z`，`reg_info` 就不能写 `output`）。
@@ -161,7 +160,7 @@ print(net(ms.Tensor(x), ms.Tensor(y)).shape)
 | `AppendIrDefs ... inputs may have changed` / `infer ir outputs failed` | `reg_info` 与算子原型的输入输出名或规格不一致 | 逐字对齐名称与 dtype/format |
 | `EZ3003: No supported Ops kernel and engine are found for [aclnnXXX]` | 算子包未安装/未加到 `ASCEND_CUSTOM_OPP_PATH`，或 SoC 不匹配 | 安装 `.run` 包或设置环境变量，确认编译目标 SoC |
 | 调用时 shape 推导失败 | `out_shape` 函数签名或返回值不对 | 逐元素算子用 `lambda x, _: x`；多输出返回 tuple |
-| 图模式下随机报 IR 错误 | `jit_level` 非 O0 或算子被下沉 | 设 `jit_config={"jit_level": "O0"}` 后重试 |
+| 图模式下随机报 IR 错误 | 编译优化等级过高或算子被下沉 | 设 `jit_config={"jit_level": "O0"}` 后重试（2.11 无 `O2`） |
 | 精度与参照实现差很多 | kernel 中 tile 边界/尾块处理错误、fp16 累加 | 先用小 shape 对齐，再放大；必要时用 fp32 累加 |
 
 更多编译/运行期日志定位方法见 [ops-custom-and-debug.md](./references/ops-custom-and-debug.md)。
@@ -203,5 +202,5 @@ print(net(ms.Tensor(x), ms.Tensor(y)).shape)
 
 ## 9. 参考文件
 
-- [ascendc-workflow.md](./references/ascendc-workflow.md)：工程目录、op_host/op_kernel 代码骨架、编译部署命令、版本要求。
-- [ops-custom-and-debug.md](./references/ops-custom-and-debug.md)：`ops.Custom` 参数详解、pyfunc/hybrid 示例、注册信息、日志与调试手段。
+- [ascendc-workflow.md](./references/ascendc-workflow.md)：工程目录、op_host/op_kernel 代码骨架、编译部署命令、CustomOpBuilder 动态图方案、版本要求。
+- [ops-custom-and-debug.md](./references/ops-custom-and-debug.md)：`ops.Custom` 2.11 参数详解、pyfunc/aot 示例、注册信息、日志与调试手段。

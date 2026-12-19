@@ -1,4 +1,4 @@
-# 训练、评估与 ckpt 管理
+# 训练、评估与 ckpt 管理（MindSpore 2.11.0）
 
 ## 1. 三种训练闭环写法
 
@@ -63,8 +63,25 @@ result = model.eval(eval_ds, dataset_sink_mode=False)
 print(result)      # {'accuracy': ...}
 ```
 
-- `Model.train` 的 `dataset_sink_mode` 默认 `False`；要开下沉需保证 shape 固定、batch 整除（`drop_remainder=True`）。
+`Model.train` 的完整签名（2.11）：`train(epoch, train_dataset, callbacks=None, dataset_sink_mode=False, sink_size=-1, initial_epoch=0)`。
+
+- `dataset_sink_mode` 默认 `False`；要开下沉需保证 shape 固定、batch 整除（`drop_remainder=True`）。
 - `Model` 内部已完成前向、求导、更新，不要在 `network` 里再写反向逻辑。
+- 训练设备用 `ms.set_device("Ascend", 0)` 指定（2.11 推荐，替代 `set_context(device_target=..., device_id=...)`）。
+
+### 1.4 边训练边推理：`Model.fit`（2.11）
+
+```python
+model.fit(epoch=10,
+          train_dataset=train_ds,
+          valid_dataset=eval_ds,
+          valid_frequency=1,               # 每 1 个 epoch 验证一次，也可传 [1, 5]
+          callbacks=[ms.train.EarlyStopping(monitor="eval_loss", patience=3)],
+          dataset_sink_mode=False)
+```
+
+> **2.11 变化**：`Model.fit(epoch, train_dataset, valid_dataset=None, valid_frequency=1, callbacks=None, dataset_sink_mode=False, valid_dataset_sink_mode=False, sink_size=-1, initial_epoch=0)` 把"训练 + 周期性验证 + 早停"合成一个入口。`EarlyStopping` 的 `monitor` 支持 `'loss'`、`'eval_loss'` 与实例化 `Model` 时传入的 metric 名称，只有在 `fit()` 路径下才会记录 `eval_loss` 的变化，用 `train()` 时请改用 `'loss'`。
+> ⚠️ 待核实：`Model.fit` 的引入版本（2.11 文档已提供，但未标注起始版本），在 2.9/2.10 环境使用前先 `hasattr(model, "fit")` 校验。
 
 ## 2. 常用回调（callbacks）
 
@@ -74,7 +91,8 @@ print(result)      # {'accuracy': ...}
 | `ms.TimeMonitor` | 打印 step/epoch 耗时 | `data_size`（可选） |
 | `ms.CheckpointConfig` | 配置保存策略 | `save_checkpoint_steps`、`keep_checkpoint_max` |
 | `ms.ModelCheckpoint` | 按配置落盘 ckpt | `prefix`、`directory`、`config` |
-| `ms.SummaryCollector` | 写 Summary（TensorBoard/ MindInsight 可读） | `summary_dir`、`collect_freq` |
+| `ms.SummaryCollector` | 写 Summary（TensorBoard / MindStudio Insight 可读） | `summary_dir`、`collect_freq` |
+| `ms.train.EarlyStopping` | 指标不再改善时早停 | `monitor`、`patience`、`mode`、`restore_best_weights` |
 
 ```python
 callbacks = [
@@ -86,7 +104,8 @@ callbacks = [
 ]
 ```
 
-> ⚠️ 待核实：`ms.EarlyStopping`、`ms.ValAccMonitor` 是否为 2.x 顶层导出（不同小版本导出位置可能不同），使用前用 `hasattr(ms, "EarlyStopping")` 校验。
+> **2.11 变化**：`EarlyStopping` 的类路径为 `mindspore.train.EarlyStopping(monitor='eval_loss', min_delta=0, patience=0, verbose=False, mode='auto', baseline=None, restore_best_weights=False)`。
+> ⚠️ 待核实：`ms.EarlyStopping` 是否为顶层导出（2.11 只提供 `mindspore.train.EarlyStopping` 页面），使用前用 `hasattr(ms, "EarlyStopping")` 校验；`ms.ValAccMonitor` 同理。
 
 ## 3. 学习率与优化器
 
@@ -155,7 +174,7 @@ summary_cb = ms.SummaryCollector(summary_dir="./summary", collect_freq=10)
 model.train(epoch=5, train_dataset=train_ds, callbacks=[summary_cb])
 ```
 
-- 产出的 summary 文件可用 MindInsight 或 TensorBoard 打开。
+- 产出的 summary 文件可用 MindStudio Insight / TensorBoard 打开（2.11 教程口径已由 MindInsight 切换到 MindStudio Insight）。
 - 自定义训练循环中如需记录标量，优先用 `SummaryCollector` 配合 `Model`；纯手写循环的记录方式随版本变化，使用前查对应 API。
   > ⚠️ 待核实：`SummaryRecord` 在 2.x 的可用性与推荐替代。
 

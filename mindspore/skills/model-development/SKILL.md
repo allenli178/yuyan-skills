@@ -1,17 +1,17 @@
 ---
 name: mindspore-model-development
-description: MindSpore 2.x 模型开发与训练子技能。用于编写 nn.Cell 网络、mindspore.dataset 数据管道、value_and_grad/Model 训练闭环、评估与推理、ckpt 保存加载以及 MINDIR/Lite 导出。当用户要在 MindSpore 中定义网络、搭数据管道、写训练脚本、断点续训或做推理导出时使用。
+description: MindSpore 2.11.0 模型开发与训练子技能。用于编写 nn.Cell 网络、mindspore.dataset 数据管道、value_and_grad/Model 训练闭环（含 Model.fit）、评估与推理、ckpt 保存加载以及 MINDIR/Lite 导出。当用户要在 MindSpore 中定义网络、搭数据管道、写训练脚本、断点续训或做推理导出时使用。
 version: 1.0.0
 author: YuYan
 ---
 
-# 模型开发与训练（MindSpore 2.x）
+# 模型开发与训练（MindSpore 2.11.0）
 
 > 所属总技能：[mindspore](../../SKILL.md)。本子技能只负责"把模型训起来、训对、跑推理"；性能与多卡见 [performance-tuning](../performance-tuning/SKILL.md)。
 
 ## 1. 目标
 
-产出可在 MindSpore 2.x 上运行的训练/推理工程：网络定义、数据管道、训练闭环、评估、ckpt 管理与模型导出，并明确每一步的验证方式。
+产出可在 MindSpore 2.11.0 上运行的训练/推理工程：网络定义、数据管道、训练闭环、评估、ckpt 管理与模型导出，并明确每一步的验证方式。
 
 ## 2. 适用与不适用
 
@@ -45,12 +45,14 @@ author: YuYan
 ```python
 import mindspore as ms
 
-ms.set_context(mode=ms.GRAPH_MODE, device_target="Ascend", device_id=0)
+ms.set_device("Ascend", 0)                       # 2.11 推荐：设备 + 卡号
+ms.set_context(mode=ms.GRAPH_MODE)               # 执行模式
 ms.set_seed(1)
 ```
 
 - 调试阶段可临时切 `ms.PYNATIVE_MODE`；图模式写法约束见 [graph-mode-constraints.md](../../references/graph-mode-constraints.md)。
 - 环境与版本确认见 [environment-and-versions.md](../../references/environment-and-versions.md)。
+- **2.11 变化**：`set_context(device_target=..., device_id=...)` 仍可用但已弃用，改用 `ms.set_device()`。
 
 ### 步骤 2：构建数据管道
 
@@ -144,6 +146,13 @@ model.train(epoch=10, train_dataset=dataset,
 acc = model.eval(eval_dataset, dataset_sink_mode=False)
 ```
 
+> **2.11 变化**：`Model` 新增 `fit(epoch, train_dataset, valid_dataset=None, valid_frequency=1, callbacks=None, dataset_sink_mode=False, valid_dataset_sink_mode=False, sink_size=-1, initial_epoch=0)` 做"边训练边推理"，`EarlyStopping` 的监控指标依赖该路径：
+
+```python
+model.fit(epoch=10, train_dataset=dataset, valid_dataset=eval_dataset,
+          valid_frequency=1, callbacks=[ms.train.EarlyStopping(monitor="eval_loss", patience=3)])
+```
+
 两种方式的差异、回调清单、断点续训写法见 [training-and-evaluation.md](./references/training-and-evaluation.md)。
 
 ### 步骤 5：评估与推理
@@ -175,6 +184,8 @@ ms.export(net, ms.Tensor(np.ones([1, 3, 224, 224], np.float32)),
 
 MINDIR → Lite、`converter_lite` 参数、动态 shape 导出限制见 [inference-and-export.md](./references/inference-and-export.md)。
 
+> **2.11 变化**：`ms.export` 支持的 `file_format` 为 `AIR`（已弃用，将删除）、`ONNX`、`MINDIR`；`@ms.jit` 修饰的函数也可导出 MINDIR（但函数内不能包含类属性参与的计算）。
+
 ## 5. 常见错误与处理
 
 | 现象 | 原因 | 处理 |
@@ -186,6 +197,7 @@ MINDIR → Lite、`converter_lite` 参数、动态 shape 导出限制见 [infere
 | `dataset_sink_mode=True` 报 shape/step 错误 | 动态 shape 或 batch 不整除 | 改 `drop_remainder=True`，或先关闭 sink 验证 |
 | `load_param_into_net` 返回大量未加载参数 | ckpt 键名与网络参数名不一致 | 打印 `net.parameters_dict().keys()` 与 `param_dict.keys()` 对比 |
 | 图模式下 `print` 无效/报错 | `construct` 内禁止宿主侧打印 | 用 `ops.Print()` 或把打印移到训练循环 |
+| 启动满屏 `set_context` deprecation 告警 | 2.11 起 `set_context` 整体弃用 | 设备改 `ms.set_device()`，内存/同步/精度模式按 [environment-and-versions.md](../../references/environment-and-versions.md) 第 4 节替换 |
 
 ## 6. 输出模板
 

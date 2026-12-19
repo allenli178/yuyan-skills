@@ -38,7 +38,8 @@ import mindspore as ms
 from mindspore import nn
 from mindspore.dataset import transforms, vision
 
-ms.set_context(mode=ms.GRAPH_MODE, device_target="Ascend", device_id=0)
+ms.set_device("Ascend", 0)          # 2.11：设备与卡号
+ms.set_context(mode=ms.GRAPH_MODE)  # 执行模式
 ms.set_seed(1)
 
 net = Net()
@@ -78,10 +79,11 @@ for epoch in range(10):
 
 对照要点：
 
-- `.to(device)` 全部删除，设备由 `set_context` 决定。
+- `.to(device)` 全部删除，设备由 `ms.set_device()` 决定。
 - `zero_grad` → 删除；`step` → `optimizer(grads)`。
 - `model.train()/eval()` → `net.set_train(True/False)`；`no_grad` → 不写（评估只要不建 `grad_fn` 即可）。
 - `DataLoader` → 数据集 API，注意 `drop_remainder` 与 `num_parallel_workers`。
+- 想用"边训练边验证 + 早停"时，可直接用 `ms.Model(...).fit(epoch, train_ds, valid_dataset=eval_ds, callbacks=[ms.train.EarlyStopping(...)])`，省掉手写评估循环。
 
 ## 2. 优化器与调度器
 
@@ -153,6 +155,7 @@ dataset = ds.MnistDataset(path, num_shards=rank_size, shard_id=rank_id)
 - 自定义训练循环需要手动聚合梯度：`grad_reducer = nn.DistributedGradReducer(optimizer.parameters)`，然后 `grads = grad_reducer(grads)`。
 - 使用 `ms.Model` 时无需 `DistributedGradReducer`。
 - 启动：`msrun --worker_num=8 --local_worker_num=8 net.py`（推荐）或 `mpirun -n 8 python net.py`。详见 [performance-tuning/references/distributed-training.md](../../performance-tuning/references/distributed-training.md)。
+- **2.11 变化**：`set_auto_parallel_context` 已标注"将在后续版本中废弃"，新工程推荐 `AutoParallel(net, parallel_mode="semi_auto")`（可链式 `dataset_strategy(...)`、`hsdp(...)`、`pipeline(...)`）；设备用 `ms.set_device()` 指定，且在 `init()` 之前调用。
 
 ## 5. 混合精度改写
 
@@ -182,6 +185,7 @@ train_net = ms.amp.build_train_network(net, optimizer, loss_fn,
 ```
 
 - 不要对已经 `auto_mixed_precision` 处理过的网络再次做精度转换（会叠加 cast，层数膨胀、性能下降）。
+- 2.11 的 `amp_level` 新增实验性 `auto`（算子级黑白名单 + promote），网络输出可能是低精度，需要手动转 dtype；`build_train_network` 的 `level` 同样支持 `auto`。
 - 溢出/NaN 定位见 [performance-tuning/references/graph-and-mixed-precision.md](../../performance-tuning/references/graph-and-mixed-precision.md)。
 
 ## 6. 权重转换的完整做法
@@ -253,8 +257,8 @@ np.testing.assert_allclose(ms_out, t_out, rtol=1e-4, atol=1e-5)
 
 | 陷阱 | 表现 | 处理 |
 |---|---|---|
-| `Dropout` 概率语义 | 迁移后正则强度不同 | PyTorch `p` → MindSpore `keep_prob = 1-p` |
-| `BatchNorm` 动量语义 | 训练后期统计量偏移、验证指标漂移 | `momentum_ms = 1 - momentum_torch` |
+| `Dropout` 概率语义 | 迁移后正则强度不同 | 2.11 直接用 `nn.Dropout(p=...)`；旧代码 `keep_prob=k` 等价于 `p=1-k`，不要两边混用 |
+| `BatchNorm` 动量语义 | 训练后期统计量偏移、验证指标漂移 | `momentum_ms = 1 - momentum_torch`，并核对 2.11 实际签名（文档标注将改为默认 0.1） |
 | `Conv2d` 默认 padding | 输出尺寸变化导致 shape 报错 | 显式 `pad_mode="pad", padding=p` |
 | 标签 dtype | loss 报类型错误或结果异常 | 标签 `TypeCast(ms.int32)` |
 | 数据集随机顺序 | 两边 loss 曲线不可直接比较 | 对比时固定 `shuffle=False` 或用同一份数据索引 |

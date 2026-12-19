@@ -1,4 +1,4 @@
-# 分布式训练
+# 分布式训练（MindSpore 2.11.0）
 
 ## 1. 并行模式选型
 
@@ -17,6 +17,8 @@
 3. 层数很多、想少调参 → `auto_parallel` + `search_mode`。
 4. 以上都不满足 → 考虑流水线并行 / 重计算 / offload。
 
+> **2.11 变化**：`ms.set_auto_parallel_context(...)` 已标注"将在后续版本中废弃"，官方替代是 `mindspore.parallel.auto_parallel.AutoParallel`。两者可以混用一段时间，但**新工程优先用 `AutoParallel`**；`parallel_mode` 的 5 种取值不变。
+
 ## 2. 数据并行完整模板
 
 ```python
@@ -25,6 +27,7 @@ import mindspore.dataset as ds
 from mindspore import nn
 from mindspore.communication import init, get_rank, get_group_size
 
+ms.set_device("Ascend", 0)                       # 应在 init() 之前
 ms.set_context(mode=ms.GRAPH_MODE)
 ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.DATA_PARALLEL,
                              gradients_mean=True)
@@ -89,7 +92,9 @@ msrun --worker_num=8 --local_worker_num=8 \
 ```
 
 - `msrun` 会拉起 1 个 Scheduler 与 `worker_num` 个 Worker；单机默认 `master_addr=127.0.0.1`，无需 `node_rank`。
-- 多机时需额外指定 `--master_addr`、`--node_rank`（不同版本参数略有差异）。
+- 2.11 中 `--cluster_time_out` 默认 **600** 秒（上面显式写 300 更保守）；2.11 还支持 `--tail_worker_log=<rank_id>` 在 `--join=True` 时只回显指定 worker 日志。
+- `msrun` 会导出 `MS_ROLE`、`MS_SCHED_HOST`、`MS_SCHED_PORT`、`MS_WORKER_NUM`、`MS_TOPO_TIMEOUT`，同时兼容 `RANK_ID`/`RANK_SIZE`。
+- 多机时需额外指定 `--master_addr`、`--node_rank`。
   > ⚠️ 待核实：多机 `msrun` 的 `--master_addr/--node_rank` 与 `--worker_num` 组合要求，按目标版本文档核对。
 
 ### 3.2 `mpirun`
@@ -130,9 +135,27 @@ def matmul_fn(x, w):
 
 > ⚠️ 待核实：`shard` 的导入位置（`ms.shard` / `mindspore.parallel.shard.shard`）与 `Cell.shard()` 方法在各 2.x 小版本中的可用性。
 
-- `search_mode` 可选 `recursive_programming`（默认）、`dynamic_programming`、`sharding_propagation`。
+- `search_mode` 可选 `recursive_programming`（默认）、`sharding_propagation`、`dynamic_programming`（官方标注不推荐）。
 - 策略可复用：`strategy_ckpt_config={"save_file": "./stra.json"}` / `{"load_file": "./stra.json"}`，避免每次重新搜索。
 - 数据集切分：`dataset_strategy` 显式声明，例如 `((1, 8), (1, 8))` 表示两个输入都按第 0 维切 8 份。
+
+### 4.1 2.11 推荐写法：`AutoParallel`
+
+```python
+from mindspore.parallel.auto_parallel import AutoParallel
+
+net = AutoParallel(net, parallel_mode="semi_auto") \
+        .dataset_strategy(((1, 8), (1, 8))) \
+        .hsdp(shard_size=-1, threshold=64, optimizer_level="level2")
+
+model = ms.Model(net, loss_fn=loss_fn, optimizer=optimizer)
+model.train(epoch=10, train_dataset=dataset, dataset_sink_mode=True)
+```
+
+- `parallel_mode` 取 `semi_auto`（默认）/`sharding_propagation`/`recursive_programming`。
+- 常用链式方法：`dataset_strategy(config)`、`comm_fusion(config)`、`enable_gradients_mean()`、`enable_fp32_communication()`、`hsdp(...)`、`pipeline(...)`、`save_param_strategy_file(path)` / `load_param_strategy_file(path)`；策略传播模式下另有 `save_operator_strategy_file` / `load_operator_strategy_file`（实验性）。
+- 用 `Model` 时传入的 network 必须已被 `AutoParallel` 包装；用函数式训练时要在最外层包装（对 `AutoParallel` 编译），且暂不支持数据下沉。
+- 启动仍需 `msrun`。
 
 ## 5. 优化器并行与通信优化
 
@@ -140,13 +163,14 @@ def matmul_fn(x, w):
 ms.set_auto_parallel_context(
     enable_parallel_optimizer=True,
     parallel_optimizer_config={"parallel_optimizer_threshold": 64,   # KB
-                               "gradient_accumulation_shard": True},
-    comm_fusion={"allreduce": {"mode": "size", "config": 32}},       # 32MB 阈值
+                               "optimizer_level": "level2"},          # 2.11 推荐用它替代 gradient_accumulation_shard
+    comm_fusion={"allreduce": {"mode": "size", "config": 32}},        # 32MB 阈值
 )
 ```
 
 - `enable_parallel_optimizer`：把优化器状态按数据并行维切分，显著降低显存占用。
-  > ⚠️ 待核实：数据并行模式下可用的优化器范围（官方说明数据并行仅支持 Ascend 的 LAMB/AdamWeightDecay，半自动/自动并行支持更广）。
+  > ⚠️ 待核实：数据并行模式下可用的优化器范围（官方说明数据并行仅支持 Ascend 的 Lamb/AdamWeightDecay，半自动/自动并行支持更广）。
+- `parallel_optimizer_config.optimizer_level`：`level1` 切权重+优化器状态，`level2` 再切梯度，`level3` 额外在反向开始前 allgather 权重（省前向 allgather 显存）。
 - `comm_fusion`：按大小或索引融合 AllReduce，减少小包通信；`mode` 支持 `auto/size/index`。
 - `all_reduce_fusion_config=[...]`：按梯度索引手动指定融合点（与 `comm_fusion` 二选一即可）。
 
@@ -159,8 +183,9 @@ ms.set_auto_parallel_context(pipeline_stages=2,
 ```
 
 - 需要先把网络按 stage 划分成多个 Cell，再 `PipelineCell` 包装（具体写法随版本变化）。
-- `pipeline_scheduler` 支持 `gpipe`/`1f1b`。
-  > ⚠️ 待核实：`PipelineCell` 的 2.x 推荐写法与 `pipeline_config` 可选项。
+- `pipeline_scheduler` 在 2.11 支持 `gpipe`/`1f1b`/`seqpipe`/`seqvpp`/`seqsmartvpp`/`zero_bubble_v`（应用 `seqsmartvpp` 时流水线并行数必须为偶数）。
+- `AutoParallel.pipeline(stages=2, output_broadcast=False, interleave=False, scheduler="1f1b")` 是 2.11 的推荐写法。
+  > ⚠️ 待核实：`PipelineCell` 在 2.11 的推荐写法与 `pipeline_config` 各可选项的实际生效条件。
 
 ## 7. 多机注意事项
 

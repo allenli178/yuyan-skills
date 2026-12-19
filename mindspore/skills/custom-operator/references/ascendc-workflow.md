@@ -1,4 +1,6 @@
-# Ascend C 算子工程：结构、代码与编译部署
+# Ascend C 算子工程：结构、代码与编译部署（MindSpore 2.11.0）
+
+> **2.11 变化**：教程位置改为 `tutorials/zh-CN/r2.11.0/custom_program/operation/op_custom_ascendc.html`；Ascend C 算子通过 `ops.Custom(func="算子名", func_type="aot")` 接入时**不再需要 `reg_info`**；动态图场景官方推荐 `ops.CustomOpBuilder`（见第 8 节），且动态图当前只支持输入输出为 Tensor 类型。用例目录改为 `atomgit.com/mindspore/mindspore/tree/v2.11.0/tests/st/custom/ops_custom/ascendc`。
 
 ## 1. 工程目录
 
@@ -274,15 +276,43 @@ python setup.py \
 
 前提：MindSpore ≥ 2.3.0、CMake ≥ 3.16、已具备 op_host/op_kernel 源码。
 
-> ⚠️ 待核实：2.3 之后各版本 `custom_compiler` 的参数是否有增减（尤其是 `-i`/`-c` 的行为），使用前对照目标版本文档。
+> **2.11 核对**：参数表与 2.11 教程一致（`--op_host_path/-o`、`--op_kernel_path/-k`、`--vendor_name` 默认 `customize`、`--ascend_cann_package_path`、`--install_path`、`-i`、`-c`）。
+> ⚠️ 待核实：教程"常见问题"里写的是 `--cann_package_path`，参数表写 `--ascend_cann_package_path`，实际接受哪个以 `python setup.py -h` 为准。
 
-## 8. 最小验证脚本
+## 8. 动态图替代方案：`ops.CustomOpBuilder`（2.11 推荐）
+
+动态图下用 `ops.Custom` 需要自己写 infer、注册等，官方为此提供了更轻的入口：用 C++ 实现算子并 `pybind11` 绑定，Python 侧用 `CustomOpBuilder` 自动编译加载。
+
+```python
+import numpy as np
+from mindspore import Tensor
+from mindspore.ops import CustomOpBuilder
+import mindspore as ms
+
+ms.set_device("CPU")     # 按实际后端设置为 "CPU"/"GPU"/"Ascend"
+
+my_ops = CustomOpBuilder("cpu_add", ["./pyboost_cpu_add.cpp"], backend="CPU").load()
+out = my_ops.add3(Tensor(np.array([1, 2], dtype=np.int32)),
+                  Tensor(np.array([3, 4], dtype=np.int32)),
+                  Tensor(np.array([5, 6], dtype=np.int32)))
+print(out)
+```
+
+C++ 侧继承 `ms::pynative::PyboostRunner`，重写 `CalcWorkspace()` 与 `LaunchKernel()`，再用 `PYBIND11_MODULE` 导出函数名（与 Python 侧 `my_ops.add3` 对应）。要点：
+
+- `CustomOpBuilder(模块名, [cpp 文件列表], backend=...)` 之后必须调用 `.load()` 才会编译加载。
+- 入口函数入参不能使用非常量引用（异步执行按值捕获）。
+- 非连续内存张量默认会被转连续；需要保留时在 `Call` 前调用 `SetNeedContiguous(false)`。
+- 适用于动态图；静态图仍走第 1~7 节的 Ascend C + `ops.Custom` 路线。
+
+## 9. 最小验证脚本
 
 ```python
 import numpy as np
 import mindspore as ms
 
-ms.set_context(device_target="Ascend", jit_config={"jit_level": "O0"})
+ms.set_device("Ascend", 0)
+ms.set_context(mode=ms.GRAPH_MODE, jit_config={"jit_level": "O0"})
 
 # net 定义见 SKILL.md 第 4 节
 x = np.random.randn(8, 2048).astype(np.float16)
@@ -294,14 +324,14 @@ np.testing.assert_allclose(out, ref, rtol=1e-3, atol=1e-3)
 print("add_custom OK")
 ```
 
-## 9. 版本与依赖一览
+## 10. 版本与依赖一览
 
 | 项 | 要求 |
 |---|---|
-| MindSpore | Ascend C AOT 接入需 ≥ 2.3.0 |
-| CANN | 与 MindSpore 配套；需含 `msopgen`、Ascend C 编译工具链 |
+| MindSpore | 本文基线 2.11.0；Ascend C AOT 接入需 ≥ 2.3.0 |
+| CANN | 与 MindSpore 配套（2.11.0 对应 CANN 9.0.x/9.1.x/9.2.x）；需含 `msopgen`、Ascend C 编译工具链 |
 | CMake | ≥ 3.16 |
-| Python | 与 MindSpore 版本要求一致（2.x 通常为 3.9~3.11） |
+| Python | 3.10-3.12（与 2.11.0 安装要求一致） |
 | 硬件 | Ascend 910 系列（具体型号决定 `-c`/`AddConfig` 取值） |
 
-> ⚠️ 待核实：CANN 版本下限与 `msopgen` 子命令参数随版本变化，以目标环境 `msopgen -h` 与官方文档为准。
+> ⚠️ 待核实：`msopgen` 的 `-f` framework 取值与子命令参数随 CANN 版本变化，以目标环境 `msopgen -h` 与官方文档为准。

@@ -1,6 +1,6 @@
 ---
 name: mindspore-torch-migration
-description: PyTorch → MindSpore 2.x 框架迁移子技能。用于把 torch 模型与训练脚本改写为 MindSpore 写法：nn.Module→nn.Cell、forward→construct、backward→value_and_grad、DataLoader→mindspore.dataset、DDP→数据并行、AMP→amp 接口，并完成权重转换与数值对齐。当用户提出 torch 代码迁移、API 对照、权重转换或迁移后精度不一致时使用。
+description: PyTorch → MindSpore 2.11.0 框架迁移子技能。用于把 torch 模型与训练脚本改写为 MindSpore 写法：优先 mindspore.mint，其次 nn.Module→nn.Cell、forward→construct、backward→value_and_grad、DataLoader→mindspore.dataset、DDP→数据并行、AMP→amp 接口，并完成权重转换与数值对齐。当用户提出 torch 代码迁移、API 对照、权重转换或迁移后精度不一致时使用。
 version: 1.0.0
 author: YuYan
 ---
@@ -11,7 +11,7 @@ author: YuYan
 
 ## 1. 目标
 
-把可运行的 PyTorch 训练工程等价改写为 MindSpore 2.x 工程，并用**可量化的对齐手段**证明迁移正确：逐层输出一致、单步 loss 一致、训练曲线趋势一致。
+把可运行的 PyTorch 训练工程等价改写为 MindSpore 2.11.0 工程，并用**可量化的对齐手段**证明迁移正确：逐层输出一致、单步 loss 一致、训练曲线趋势一致。
 
 ## 2. 适用与不适用
 
@@ -33,13 +33,17 @@ author: YuYan
 3. 目标硬件（Ascend/GPU/CPU）与 MindSpore 版本。
 4. 是否已有可用的 PyTorch 基线输出（logits、loss、指标），用于对齐。
 
-## 4. 三种迁移策略
+## 4. 四种迁移策略
 
 | 策略 | 做法 | 优点 | 风险 |
 |---|---|---|---|
-| 手工重写（推荐） | 按模块逐个改写 | 可控、可优化、可读 | 工作量大 |
+| **`mindspore.mint`（2.11 首选）** | 优先把 `torch.*` / `torch.nn.*` 换成同名同参的 `mindspore.mint.*` | 参数名/默认值尽量对齐 PyTorch，改动最小 | 覆盖不全，缺的 API 要回退 `nn`/`ops` |
+| 手工重写（`nn`/`ops` 路线） | 按模块逐个改写为 `nn.Cell` + `ops.*` | 可控、可优化、可读 | 工作量大，语义差异多 |
 | 半自动脚本转换 | MindSpore Dev Toolkit 的 MindConverter 类工具 | 快速出初稿 | 生成代码质量不稳定，仍需手工修 |
 | ONNX 中转 | 从 ONNX 导入 | 省去结构改写 | 算子覆盖差、训练不可用 |
+
+> **2.11 变化**：官方映射表已把大量条目映射到 `mindspore.mint.*`（PyTorch-like API），并单独提供 mint 说明页。迁移时按"能用 mint 就用 mint，缺的再回退 `nn`/`ops`"的顺序，能显著减少参数名改写。
+> mint 的已知缺口：`out`、`layout`、`memory_format`、`requires_grad`、部分 `inplace` 参数不支持。
 
 > ⚠️ 待核实：`mindconverter` 等半自动工具在 MindSpore 2.x 的维护状态与可用版本（1.x 时期能力较完整，2.x 请以 Dev Toolkit 文档为准）。
 
@@ -53,7 +57,10 @@ author: YuYan
 grep -rn "torch\.\|from torch\|F\." --include=*.py .
 ```
 
-按类别归类：张量操作、`nn` 层、损失、优化器、数据加载、分布式、混合精度、保存加载、编译/导出。**每一类都去映射表确认对应写法**（见 [api-mapping.md](./references/api-mapping.md)）。
+按类别归类：张量操作、`nn` 层、损失、优化器、数据加载、分布式、混合精度、保存加载、编译/导出。**每一类都去映射表确认对应写法**（见 [api-mapping.md](./references/api-mapping.md)），并在 2.11 映射表中优先查 `mindspore.mint.*` 一栏。
+
+官方资料入口（2.11）：迁移指南 `tutorials/zh-CN/r2.11.0/model_migration/model_migration.html`；映射表 `docs/zh-CN/r2.11.0/note/api_mapping/pytorch_api_mapping.html`；mint 说明 `docs/zh-CN/r2.11.0/features/mint.html`。
+> **2.11 变化**：旧的 `docs/zh-CN/<版本>/migration_guide/overview.html` 在 2.11 已不再提供，改到 `tutorials/` 下。
 
 ### 步骤 2：网络结构改写
 
@@ -84,6 +91,8 @@ class Net(nn.Cell):
 ```
 
 对应关系：`nn.Module`→`nn.Cell`、`forward`→`construct`、`nn.Linear`→`nn.Dense`、`nn.Conv2d`→`nn.Conv2d`、`nn.BatchNorm2d`→`nn.BatchNorm2d`、`nn.ReLU`→`nn.ReLU`、`nn.Sequential`→`nn.SequentialCell`。
+
+> **2.11 提示**：同一段逻辑也可以直接写成 `mindspore.mint` 版本（`mindspore.mint.nn.Linear`、`mindspore.mint.nn.Conv2d` 等），参数与 PyTorch 基本一致，适合先跑通再决定是否改写为 `nn`/`ops` 风格。两条路线不要在同一模块里混用。
 
 ### 步骤 3：逐模块数值对齐（关键步骤）
 
@@ -173,12 +182,13 @@ assert not not_loaded and not not_in_ckpt, (not_loaded, not_in_ckpt)
 
 ## 6. 关键语义差异速查
 
-| 项 | PyTorch | MindSpore 2.x | 影响 |
+| 项 | PyTorch | MindSpore 2.11.0 | 影响 |
 |---|---|---|---|
 | 前向方法 | `forward` | `construct` | 不改名不生效 |
-| BatchNorm 动量 | `moving = (1-m)*moving + m*batch`，默认 0.1 | `moving = m*moving + (1-m)*batch`，默认 0.9 | 直接照搬会导致统计量更新速度不同；迁移时设 `momentum=1-torch_momentum` |
-| Conv2d padding | `padding=0` 默认 | `pad_mode="same"` 默认 | 输出尺寸不一致，必须显式写 `pad_mode="pad", padding=p` |
-| 维度参数名 | `dim` | 多数算子用 `axis` | `ops.softmax(x, axis=-1)` |
+| BatchNorm 动量 | `moving = (1-m)*moving + m*batch`，默认 0.1 | `moving = m*moving + (1-m)*batch`，默认 0.9（文档标注 2.9.0 之后将改为 0.1 + `track_running_stats`） | 直接照搬会导致统计量更新速度不同；迁移时显式 `momentum=1-torch_momentum`，并核对实际签名 |
+| Dropout 概率 | `p` = 丢弃率 | 2.11 的 `nn.Dropout(keep_prob=0.5, p=None)` **已支持 `p`（丢弃率，同义）**；`keep_prob` 已废弃 | 优先写 `nn.Dropout(p=0.1)`；旧代码的 `keep_prob=0.9` 等价于 `p=0.1` |
+| Conv2d padding | `padding=0` 默认 | `pad_mode="same"` 默认（文档标注 2.9.0 之后将改为 `padding_mode='zeros'` + `bias=True`） | 输出尺寸不一致，必须显式写 `pad_mode="pad", padding=p` |
+| 维度参数名 | `dim` | 多数算子用 `axis`（`mint` 侧多为 `dim`） | `ops.softmax(x, axis=-1)`；mint 侧按 PyTorch 习惯传 `dim` |
 | 原地操作 | 常见（`relu_`、`add_`） | 图模式不支持原地改写 | 改为函数式写法 |
 | 形状变换 | `x.view(...)` | `ops.reshape(x, shape)` / `x.reshape(...)` | `view` 语义依赖内存连续性，MindSpore 不保证 |
 | 截断梯度 | `x.detach()` | `ops.stop_gradient(x)` | — |
@@ -186,9 +196,9 @@ assert not not_loaded and not not_in_ckpt, (not_loaded, not_in_ckpt)
 | 参数遍历 | `model.parameters()` | `net.trainable_params()` / `net.get_parameters()` | 优化器只应更新可训练参数 |
 | 权重存取 | `state_dict()`/`load_state_dict()` | `parameters_dict()`/`load_param_into_net` | 键名规则不同 |
 | 优化器 | `torch.optim.Adam(params, lr, weight_decay)` | `nn.Adam(params, learning_rate, weight_decay=...)` | 参数名 `lr`→`learning_rate` |
-| 分布式 | `DistributedDataParallel(model)` | 不包装模型，改用 `parallel_mode=DATA_PARALLEL` + `init()` | 见性能技能 |
+| 分布式 | `DistributedDataParallel(model)` | 不包装模型，改用 `parallel_mode=DATA_PARALLEL` + `init()`（2.11 也可用 `AutoParallel`） | 见性能技能 |
 | 混合精度 | `autocast` + `GradScaler` | `amp.auto_mixed_precision` / `amp.build_train_network` + loss scale | 见性能技能 |
-| 设备迁移 | `model.to("cuda")` | `ms.set_context(device_target=...)` | MindSpore 不做显式 `.to(device)` |
+| 设备迁移 | `model.to("cuda")` | `ms.set_device("Ascend", 0)` | MindSpore 不做显式 `.to(device)`；`set_context(device_target=...)` 已弃用 |
 | 随机种子 | `torch.manual_seed` | `ms.set_seed` | 两边随机序列不同，不可逐位对比随机结果 |
 
 完整 API 对照见 [api-mapping.md](./references/api-mapping.md)。

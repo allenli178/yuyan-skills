@@ -1,6 +1,6 @@
 ---
 name: mindspore-performance-tuning
-description: MindSpore 2.x 性能调优与分布式训练子技能。覆盖图模式与 jit_level、图算融合、自动混合精度与 loss scale、Profiler 采集分析、内存与数据管道优化，以及数据并行/半自动并行/自动并行、msrun 与 mpirun 多卡启动。当用户反馈训练慢、吞吐低、显存不足、多卡跑不通或需要选择并行策略时使用。
+description: MindSpore 2.11.0 性能调优与分布式训练子技能。覆盖图模式与 jit_level（O0/O1）、exc_mode 图下沉、图算融合、自动混合精度与 loss scale、Profiler 采集分析、内存与数据管道优化，以及数据并行/半自动并行/自动并行、AutoParallel、msrun 与 mpirun 多卡启动。当用户反馈训练慢、吞吐低、显存不足、多卡跑不通或需要选择并行策略时使用。
 version: 1.0.0
 author: YuYan
 ---
@@ -65,10 +65,12 @@ author: YuYan
 
 | 层次 | 手段 | 入口 |
 |---|---|---|
-| 编译层 | 图模式、`jit_level`、图算融合、编译缓存 | `ms.set_context(mode=..., jit_config=..., enable_graph_kernel=...)` |
-| 精度层 | 自动混合精度、loss scale、精度模式 | `ms.amp.auto_mixed_precision`、`ms.amp.build_train_network` |
-| 并行层 | 数据并行、半自动/自动并行、优化器并行、通信融合 | `ms.set_auto_parallel_context(...)` |
-| 内存与 IO 层 | 内存优化级别、offload、重计算、数据管道并行度 | `memory_optimize_level`、`Cell.recompute()`、dataset 参数 |
+| 编译层 | 图模式、`jit_level`（O0/O1）、`exc_mode` 图下沉、图算融合、编译缓存 | `ms.jit(...)`、`ms.set_context(jit_config=...)`、`MS_DEV_GRAPH_KERNEL_FLAGS`、`MS_COMPILER_CACHE_ENABLE` |
+| 精度层 | 自动混合精度、loss scale、精度模式 | `ms.amp.auto_mixed_precision`、`ms.amp.build_train_network`、`ms.device_context.ascend.op_precision.precision_mode` |
+| 并行层 | 数据并行、半自动/自动并行、优化器并行、通信融合 | `ms.set_auto_parallel_context(...)` 或 `AutoParallel` |
+| 内存与 IO 层 | 内存池与优化级别、offload、重计算、数据管道并行度 | `ms.runtime.set_memory(...)`、`ms.recompute` / `Cell.recompute()`、dataset 参数 |
+
+> **2.11 变化**：`jit_level` 只剩 `O0`/`O1`（`O2` 自 2.9.0 弃用），图下沉改用 `JitConfig(exc_mode="sink")`；`set_context(enable_graph_kernel=True)` 已不在 `set_context` 参数表中，融合策略改用环境变量 `MS_DEV_GRAPH_KERNEL_FLAGS`；`set_auto_parallel_context` 已标注弃用，替代为 `AutoParallel`。
 
 各项细节：
 
@@ -80,12 +82,12 @@ author: YuYan
 
 | 问题 | 首选动作（按收益排序） |
 |---|---|
-| 单卡慢、算子耗时长 | 确认 `GRAPH_MODE` → 提升 `jit_level` → 开 AMP → 图算融合 |
+| 单卡慢、算子耗时长 | 确认 `GRAPH_MODE` → 提到 `jit_level="O1"` → 开 AMP → 图算融合 |
 | 数据加载成为瓶颈 | `num_parallel_workers` 上调、`python_multiprocessing=True`、预取、把增强换成内置 transform |
-| OOM | 降 batch + 梯度累积、`memory_optimize_level="O1"`、`Cell.recompute()`、优化器并行 |
+| OOM | 降 batch + 梯度累积、`ms.runtime.set_memory(optimize_level="O1")`、`ms.recompute`/`Cell.recompute()`、优化器并行 |
 | 混合精度 NaN/Inf | 检查 loss scale、提高 loss scale 初始值、BN 保持 fp32（`O2`）、定位溢出算子 |
 | 8 卡不加速 | 确认 `gradients_mean=True`、梯度融合 `comm_fusion`、数据分片正确、通信与计算重叠 |
-| step time 呈阶梯状跳变 | 动态 shape 触发重编译：固定 shape、`drop_remainder=True` |
+| step time 呈阶梯状跳变 | 动态 shape 触发重编译：固定 shape、`drop_remainder=True`、必要时 `jit(dynamic=1)` |
 
 ## 7. 注意事项
 

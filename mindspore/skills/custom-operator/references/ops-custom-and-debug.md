@@ -1,31 +1,30 @@
-# `ops.Custom` 用法与自定义算子调试
+# `ops.Custom` 用法与自定义算子调试（MindSpore 2.11.0）
 
 ## 1. 接口签名
 
 ```python
-mindspore.ops.Custom(func, bprop=None, out_dtype=None, func_type="hybrid", out_shape=None, reg_info=None)
+mindspore.ops.Custom(func, out_shape=None, out_dtype=None, func_type="pyfunc", bprop=None, reg_info=None)
 ```
 
 | 参数 | 说明 |
 |---|---|
-| `func` | 自定义算子实现：Python 函数、Hybrid DSL 函数、`.so:符号`、算子名、`<infer.cc>:算子名` |
-| `out_shape` | 输出 shape：list/tuple，或 `f(input_shapes) -> shape` 的推导函数 |
-| `out_dtype` | 输出 dtype：`ms.float32` 等，或推导函数 |
-| `func_type` | `hybrid`（默认）/`akg`/`tbe`/`aot`/`pyfunc`/`julia`/`aicpu`，平台支持见 SKILL.md 第 3 节 |
+| `func` | 自定义算子实现：Python 函数（`pyfunc`）、`.so:符号`（GPU/CPU 的 `aot`）、算子名或 `<infer.cc>:算子名`（Ascend 的 `aot`） |
+| `out_shape` | 输出 shape：list/tuple，或 `f(input_shapes) -> shape` 的推导函数；C++ infer 时传 `None` |
+| `out_dtype` | 输出 dtype：`ms.float32` 等，或推导函数；C++ infer 时传 `None` |
+| `func_type` | 仅 `aot`/`pyfunc`（2.11）；默认 `pyfunc` |
 | `bprop` | 反向函数，训练场景必需；推理可省略 |
-| `reg_info` | 算子注册信息（`CustomRegOp` 生成），`tbe`/`aicpu`/Ascend C `aot` 场景必需 |
+| `reg_info` | 算子注册信息（`CustomRegOp` 生成）：**仅接入 CANN 内置算子时需要**；自研 Ascend C 算子无需传入 |
 
-平台支持（官方标注）：
+平台支持（2.11 官方标注）：
 
-- `hybrid`：Ascend / GPU / CPU
-- `akg`：Ascend / GPU / CPU
-- `tbe`：Ascend
-- `aot`：GPU / CPU（API 页表述）；Ascend C 场景自 2.3.0 起支持 Ascend
+- `aot`：`["GPU", "CPU", "Ascend"]`
 - `pyfunc`：CPU
-- `julia`：CPU
-- `aicpu`：Ascend
 
-## 2. 三种快速上手写法
+> **2.11 变化**：参数顺序与默认值都变了——旧版是 `Custom(func, bprop, out_dtype, func_type="hybrid", out_shape, reg_info)`，新版是 `Custom(func, out_shape, out_dtype, func_type="pyfunc", bprop, reg_info)`。**一律用关键字传参**，避免位置参数错位；旧版支持的 `hybrid`/`akg`/`tbe`/`aicpu`/`julia` 已不在支持列表。
+
+> ⚠️ 待核实：2.11 的 Ascend C AOT 教程示例仍写成 `Custom(func, bprop=None, out_dtype=None, func_type="aot", out_shape=None, reg_info=None)`，与 API 页签名顺序不一致（推测为教程滞后）。以 API 页为准，并用关键字传参。
+
+## 2. 两种快速上手写法
 
 ### 2.1 `pyfunc`（CPU，用于参照实现与语义验证）
 
@@ -40,7 +39,7 @@ def func_multi_output(x1, x2):
 
 
 test_pyfunc = ops.Custom(
-    func_multi_output,
+    func=func_multi_output,
     out_shape=lambda x, _: (x, x),
     out_dtype=lambda x, _: (x, x),
     func_type="pyfunc",
@@ -55,52 +54,31 @@ print(s.asnumpy()[0, 0], d.asnumpy()[0, 0])    # 2.0 0.0
 - 只能跑 CPU，**不要用于性能结论**；适合先确认 shape/dtype 推导与数学语义。
 - 训练需要反向时补 `bprop`（见第 4 节）。
 
-### 2.2 `hybrid`（Hybrid DSL，三平台）
-
-```python
-import numpy as np
-import mindspore as ms
-from mindspore import ops
-from mindspore.ops import kernel
-
-
-@kernel
-def add_script(a, b):
-    c = output_tensor(a.shape, a.dtype)
-    for i0 in range(a.shape[0]):
-        for i1 in range(a.shape[1]):
-            c[i0, i1] = a[i0, i1] + b[i0, i1]
-    return c
-
-
-test_op = ops.Custom(add_script)      # func_type 默认 hybrid
-x = ms.Tensor(np.ones([16, 16], np.float32))
-y = ms.Tensor(np.ones([16, 16], np.float32))
-print(test_op(x, y)[0, 0])            # 2.0
-```
-
-- `@kernel` 内的代码是算子脚本，不是普通 Python：循环边界来自 `a.shape`，输出用 `output_tensor` 声明。
-- 适合中等复杂度算子；比 Ascend C 开发快，但性能上限低于手写 tiling。
-
-### 2.3 `aot`（预编译，昇腾对应 Ascend C）
+### 2.2 `aot`（预编译，昇腾对应 Ascend C）
 
 ```python
 # CPU / GPU：指向编译好的动态库
-program = ops.Custom("./reorganize.so:CustomReorganize",
+program = ops.Custom(func="./reorganize.so:CustomReorganize",
                      out_shape=out_shapes, out_dtype=out_types, func_type="aot")
 out = program(x, y)
 
-# Ascend：指向已部署的算子包中的算子名（配套 reg_info）
+# Ascend C 自研算子：指向已部署的算子名，无需 reg_info
 custom_add = ops.Custom(func="AddCustom", out_shape=lambda x, _: x,
-                        out_dtype=lambda x, _: x, func_type="aot",
-                        reg_info=reg_info)
+                        out_dtype=lambda x, _: x, func_type="aot")
+
+# 接入 CANN 内置算子（如 aclnnCast）：同样 aot，但需要 reg_info
+custom_cast = ops.Custom(func="aclnnCast", out_shape=lambda x, dst_type: x,
+                         out_dtype=mstype.float32, func_type="aot",
+                         reg_info=reg_info)
 ```
 
 完整昇腾调用样例见 [ascendc-workflow.md](./ascendc-workflow.md)。
 
+> **2.11 变化**：2.4 及更早的 `func_type="hybrid"`（Hybrid DSL，`@kernel` + `output_tensor` 写法）已不在 2.11 支持列表。若手上是 Hybrid DSL 代码，迁移方向是改用 `ops.Custom(func_type="aot")`（Ascend C）或在动态图下改用 `ops.CustomOpBuilder`。
+
 ## 3. `CustomRegOp` 注册信息
 
-Ascend 侧 `tbe`/`aicpu`/Ascend C `aot` 需要注册信息，用于告诉框架：算子叫什么、有哪些输入输出与属性、支持哪些 dtype/format 组合、跑在哪个平台。
+`reg_info` 只在**通过 `ops.Custom` 接入 CANN 内置算子（aclnn/aclop）**、或 2.4 时代用注册信息描述自研算子的场景下需要；纯 Ascend C 算子包由算子信息库自描述，**不需要** `reg_info`。
 
 ```python
 from mindspore.ops import CustomRegOp, DataType
@@ -121,7 +99,7 @@ reg_info = (CustomRegOp("AddCustom")
 
 - `dtype_format` 的行数与 `DataType` 组合必须与 host 原型中的 `DataType/Format` 列表**逐项对应**。
 - 输入输出名与顺序必须与 host 原型一致（最高频错误源）。
-- 需要 `MS_DEV_CUSTOM_OPP_PATH` 的场景（`tbe`/`aicpu`）：把注册信息与实现文件放到同一目录，运行前设置该环境变量为目录绝对路径。
+- 需要 `MS_DEV_CUSTOM_OPP_PATH` 的场景（旧式 `tbe`/`aicpu`）：把注册信息与实现文件放到同一目录，运行前设置该环境变量为目录绝对路径。
 
 ## 4. 反向函数 `bprop`
 
@@ -152,12 +130,11 @@ op = ops.Custom(func=..., bprop=bprop, ...)
 export ASCEND_GLOBAL_LOG_LEVEL=1        # CANN：0-DEBUG 1-INFO 2-WARN 3-ERROR
 export ASCEND_SLOG_PRINT_TO_STDOUT=1    # 日志直接打到终端
 export GLOG_v=2                         # MindSpore 框架日志
+export MS_DEV_SAVE_GRAPHS=2             # 存图，查算子名/属性/形状
+export MS_DEV_SAVE_GRAPHS_PATH=./ir
 ```
 
-```python
-import mindspore as ms
-ms.set_context(save_graphs=2, save_graphs_path="./ir")   # 存图，查算子名/属性/形状
-```
+> **2.11 变化**：`set_context(save_graphs=2, save_graphs_path="./ir")` 仍可用，但文档建议改用上面两个环境变量。
 
 ### 5.3 错误信息对照
 
@@ -167,7 +144,7 @@ ms.set_context(save_graphs=2, save_graphs_path="./ir")   # 存图，查算子名
 | `AppendIrDefs ... ir_def.inputs[0] is [z, 0], ir_inputs_in_node[0] is [output, 0]` → `recover ir outputs failed` | `reg_info` 的 output 名（`output`）与原型（`z`）不一致 | 把 `reg_info` 的 input/output 名改成与原型逐字一致 |
 | `EZ3003 ... No supported Ops kernel and engine are found for [aclnnAddCustom]` | 算子未安装/不在 `ASCEND_CUSTOM_OPP_PATH`，或 SoC 不匹配 | 安装 `.run` 包、设置环境变量、核对 `AddConfig` SoC |
 | 算子执行结果尾部错误 | tiling 未处理尾块 / 非对齐 | 用能被整除的 shape 验证，再补尾块逻辑（`DataCopyPad`） |
-| 图模式下偶发 IR/编译错误 | 图下沉与自定义算子冲突 | `jit_config={"jit_level": "O0"}` |
+| 图模式下偶发 IR/编译错误 | 编译优化与自定义算子冲突 | `jit_config={"jit_level": "O0"}`（2.11 无 `O2`） |
 | 精度偏差大 | fp16 累加、tile 边界、padding | 改 fp32 累加、小 shape 对齐排查 |
 
 ### 5.4 最小复现原则

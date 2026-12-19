@@ -1,4 +1,4 @@
-# 推理与模型导出
+# 推理与模型导出（MindSpore 2.11.0）
 
 ## 1. 三种推理形态
 
@@ -7,6 +7,8 @@
 | 训练框架内推理 | `net.set_train(False)` + 前向 / `model.predict()` | 验证、离线批量推理 |
 | 导出静态图模型 | `ms.export(..., file_format="MINDIR")` | 交付给 Lite、跨平台部署 |
 | Lite 端侧/云侧推理 | `converter_lite` 转换 + `mindspore_lite` 加载 | 生产部署、异构设备 |
+
+> **2.11 变化**：`mindspore.export` 的 `file_format` 支持 `MINDIR`、`ONNX` 与 `AIR`，其中 **`AIR` 已弃用并将删除**（官方建议改用其他格式或 MindSpore Lite）；`@ms.jit` 修饰的函数也可导出 MINDIR（函数内不能包含类属性参与的计算），MINDIR 不支持带字典属性的算子导出。
 
 ## 2. 框架内推理
 
@@ -43,13 +45,13 @@ dummy_input = ms.Tensor(np.ones([1, 3, 224, 224], np.float32))
 ms.export(net, dummy_input, file_name="net", file_format="MINDIR")
 ```
 
-- `file_format` 常用 `MINDIR`（跨平台推荐）与 `AIR`（昇腾专用）。
+- 常用 `MINDIR`（跨平台推荐）；`AIR` 已弃用；`ONNX` 可用但算子覆盖有限。
 - 导出前确认：
   1. 网络不含宿主侧逻辑（NumPy、IO、`print`）；
   2. 输入 shape/dtype 与推理时完全一致；
   3. 自定义算子已在目标环境部署（见 [custom-operator](../../custom-operator/SKILL.md)）。
-- ONNX 导出：`ms.export(..., file_format="ONNX")` 的支持范围与算子覆盖有限。
-  > ⚠️ 待核实：2.x 各版本对 `file_format="ONNX"` 的支持矩阵（哪些后端、哪些算子可导出）。
+- 导出 ONNX：`ms.export(..., file_format="ONNX")`，单个 Tensor 不能超过 2GB。
+  > ⚠️ 待核实：2.11 对 `file_format="ONNX"` 的后端与算子支持矩阵（官方仅给出格式支持，未给出逐算子覆盖清单）。
 
 ## 4. 动态 shape 导出
 

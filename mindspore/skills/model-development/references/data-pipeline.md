@@ -1,4 +1,6 @@
-# 数据管道（mindspore.dataset）
+# 数据管道（mindspore.dataset，MindSpore 2.11.0）
+
+> **2.11 说明**：`mindspore.dataset` 的常用接口（`*Dataset`、`GeneratorDataset`、`map`、`batch`、`create_*_iterator`）在 2.11 未见破坏性变更，本文写法可直接用于 2.11.0。与旧版相关的变化集中在运行上下文：设备由 `ms.set_device("Ascend", 0)` 设置，而不是 `set_context(device_target=...)`。
 
 ## 1. 两种数据来源
 
