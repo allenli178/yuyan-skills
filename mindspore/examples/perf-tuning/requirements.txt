@@ -1,0 +1,4 @@
+# 性能调优示例的依赖（CPU 即可跑基线；Profiler/多卡需要昇腾环境）
+mindspore==2.11.0
+
+numpy>=1.24

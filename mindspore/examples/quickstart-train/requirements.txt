@@ -1,0 +1,4 @@
+# 最小可运行示例的依赖（CPU / GPU 通用；昇腾请按官网安装配套的 CANN 后再装 mindspore）
+# 安装：pip install -r requirements.txt -i https://repo.mindspore.cn/pypi/simple --trusted-host repo.mindspore.cn
+mindspore==2.11.0
+numpy>=1.24
