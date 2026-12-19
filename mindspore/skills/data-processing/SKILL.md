@@ -54,6 +54,7 @@ author: YuYan
 
 - 常用参数：`columns_list`（选列）、`num_parallel_workers`（默认 8）、`shuffle`（默认 True）、`num_shards`/`shard_id`（分片）。
 - 自定义格式且追求性能时，官方建议先转 MindRecord 再用 `MindDataset` 加载；算法验证阶段才用 `GeneratorDataset`。
+- MindRecord 的 schema 定义、`FileWriter` 写入、`Dataset.save` / `*ToMR` 转存与 `MindDataset` 回读校验，见 [data-pipeline.md](./references/data-pipeline.md) 第 4 节。
 - 细节与代码见 [data-pipeline.md](./references/data-pipeline.md)。
 
 ### 步骤 2：组装变换
@@ -196,6 +197,6 @@ dataset = ds.MnistDataset("./data/train", num_shards=rank_size, shard_id=rank_id
 
 ## 8. 参考文件
 
-- [data-pipeline.md](./references/data-pipeline.md)：加载方式、标准管线顺序、`GeneratorDataset` 写法、迭代器、常见报错。
+- [data-pipeline.md](./references/data-pipeline.md)：加载方式、标准管线顺序、`GeneratorDataset` 写法、MindRecord 生成与回读、迭代器、常见报错。
 - [sampler-and-batching.md](./references/sampler-and-batching.md)：各类 sampler、自定义 sampler、`batch`/`per_batch_map`、变长序列分桶、管线顺序陷阱。
 - [distributed-and-cache.md](./references/distributed-and-cache.md)：`num_shards` 与 `DistributedSampler`、共享内存与 `max_rowsize`、数据缓存服务、性能排查表。

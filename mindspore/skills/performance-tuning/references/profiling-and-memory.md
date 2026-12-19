@@ -163,7 +163,7 @@ ms.runtime.set_memory(optimize_level="O1")
 | 多进程 | `map(..., python_multiprocessing=True)` | 纯 Python 预处理重时有效 |
 | 预取 | `ds.config.set_prefetch_size(16)` | 设备等待数据时调大 |
 | 减少 Python 侧计算 | 用 `ds.vision.*` 代替自定义函数 | C++ 实现更快 |
-| 固定 shape | `batch(..., drop_remainder=True)` | 避免重编译 |
+| 固定 shape | `batch(..., drop_remainder=True)` | 避免重编译，详见 [dynamic-shape.md](../../../references/dynamic-shape.md) |
 | 数据下沉 | `Model.train(..., dataset_sink_mode=True)` | 减少 host-device 交互，要求静态 shape |
 | 图编译缓存 | `export MS_COMPILER_CACHE_ENABLE=1` | 减少重复编译，脚本改动后需清缓存 |
 

@@ -47,6 +47,77 @@ author: YuYan
 
 > ⚠️ 待核实：`mindconverter` 等半自动工具在 MindSpore 2.x 的维护状态与可用版本（1.x 时期能力较完整，2.x 请以 Dev Toolkit 文档为准）。
 
+### 4.1 mint 路线 vs 原生路线：判据
+
+先明确 mint 的定位（2.11 API 页原文）：**实验性接口**，用法与业界主流（PyTorch）对齐；**图编译等级 `O0` 与 PyNative 下性能优于 `ops`**；**暂不支持 CPU、GPU 后端**（当前仅 Ascend）。
+
+| 判断项 | 选 `mint` | 选原生 `nn`/`ops` |
+|---|---|---|
+| 后端 | 昇腾（Ascend） | CPU/GPU 也必须跑 → 必须原生 |
+| 性能诉求 | `jit_level=O0` 或 PyNative 调试期 | 需要用 `O1` 编译优化、图算融合、下沉 → 原生更成熟 |
+| API 覆盖 | 该模块在 mint 列表里（`mint.nn`、`mint.optim`、`mint.linalg`、`mint.special`、`mint.distributed`） | mint 没有该 API，或需要 `out=`/`layout`/`memory_format`/`requires_grad`/`inplace` 等参数 |
+| 并行与自定义 | 纯数据并行、标准层结构 | 半自动/自动并行、自定义算子、`nn.Cell` 细粒度控制 |
+| 精度语义 | 希望与 PyTorch 默认值一致（如 `BatchNorm2d` 的 momentum 语义） | 需要 MindSpore 原生语义或历史权重对齐 |
+
+实践约定：
+
+1. **逐模块判定，不整体切换**：同一个网络里，`mint.nn.Linear/Conv2d/CrossEntropyLoss` 与 `nn.Cell` 可以混用。
+2. **先用 mint 改结构，再按性能/平台回退**：mint 跑通数值后，若 `jit_level=O1` 收益明显或需上 GPU，再把热点模块换回 `nn`/`ops`。
+3. **自定义 `nn.Cell` 里可以直接调用 `mint.*` 函数**；`mint.nn.*` 也是 `Cell`，可正常注册为子模块。
+4. **不要为了用 mint 而放弃必要的 MindSpore 能力**：并行策略、重计算、自定义算子都仍走原生接口。
+
+### 4.2 mint 训练闭环示例
+
+```python
+import mindspore as ms
+from mindspore import mint, nn
+
+ms.set_device("Ascend", 0)
+ms.set_seed(1)
+
+
+class Net(nn.Cell):
+    def __init__(self, num_classes=10):
+        super().__init__()
+        self.fc1 = mint.nn.Linear(784, 128)
+        self.fc2 = mint.nn.Linear(128, num_classes)
+        self.act = mint.nn.ReLU()
+
+    def construct(self, x):
+        return self.fc2(self.act(self.fc1(x)))
+
+
+net = Net()
+loss_fn = mint.nn.CrossEntropyLoss()
+optimizer = mint.optim.AdamW(net.trainable_params(), lr=1e-3)
+
+
+def forward_fn(data, label):
+    logits = net(data)
+    return loss_fn(logits, label), logits
+
+
+grad_fn = ms.value_and_grad(forward_fn, None, optimizer.parameters, has_aux=True)
+
+
+def train_step(data, label):
+    (loss, _), grads = grad_fn(data, label)
+    optimizer(grads)
+    return loss
+
+
+for data, label in dataset.create_tuple_iterator():
+    loss = train_step(data, label)
+```
+
+要点：
+
+- mint 自带 `mint.nn`（`Linear`/`Conv1d~3d`/`BatchNorm1d~3d`/`GroupNorm`/`LayerNorm`/`Dropout`/`Embedding`/各类 Loss）、`mint.optim`（`SGD`/`Adam`/`AdamW`/`FusedAdamW`）、`mint.distributed`（`all_reduce`/`all_gather` 等）、`mint.linalg`、`mint.special`。
+- 损失、优化器都可以混用原生实现（如 `nn.CrossEntropyLoss` 配 `mint.optim.AdamW`），按可用性择优。
+- 迁移期建议 `jit_level=O0` 或 PyNative 先对齐数值，再评估是否切 `O1`。
+
+> ⚠️ 待核实：`mint.optim.AdamW` 等优化器的参数名（`lr`/`weight_decay`/`betas`）与是否存在对应 lr scheduler，需按 `mindspore.mint.optim` API 页确认（doc-sources #37）。
+
 ## 5. 迁移工作流
 
 ### 步骤 1：盘点 API 使用点

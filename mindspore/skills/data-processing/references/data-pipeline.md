@@ -127,7 +127,105 @@ dataset = dataset.batch(32, drop_remainder=True)
 - `python_multiprocessing=True` 时，Dataset 对象需可被 pickle；有文件句柄、锁等成员时容易失败，此时改用 `num_parallel_workers=1` 或把资源改为懒加载。
 - `python_multiprocessing=True`（默认）+ `num_parallel_workers>1` 会走多进程：子进程按 Copy-On-Write 继承成员变量，`__init__` 里的大列表（如全量文件名）会被放大 `(子进程数+1)` 倍，可能 OOM。解决：成员变量换成 NumPy/Pandas/PyArrow 对象、减少元数据、或改多线程。
 
-## 4. 迭代方式
+## 4. MindRecord 生成与回读
+
+自定义格式（大量小文件、二进制样本）长期使用时应先转 MindRecord，再用 `MindDataset` 读取：文件由**数据文件 + 索引文件（`.db`）**组成，支持随机访问、分片与高效编解码。单文件建议 **小于 20G**，大数据集按 `shard_num` 分片；数据文件与索引文件都不支持重命名。
+
+### 4.1 定义 schema
+
+schema 是「字段名 → {type, shape}」的字典，`type` 支持标量/二进制类型（`string`、`int32`、`int64`、`bytes` 等），变长数组用 `shape: [-1]` 表示：
+
+```python
+cv_schema = {
+    "file_name": {"type": "string"},
+    "label": {"type": "int32"},
+    "data": {"type": "bytes"},          # 二进制图像内容
+}
+
+nlp_schema = {
+    "input_ids": {"type": "int64", "shape": [-1]},   # 变长序列
+    "label": {"type": "int32"},
+}
+```
+
+> ⚠️ 待核实：schema 支持的完整类型集合（如 `float32`/`float64`/`bool`/多维 `shape`）在 2.11 API 页的写法，按 `FileWriter.add_schema` 文档确认（doc-sources #34）。
+
+### 4.2 用 `FileWriter` 写入
+
+```python
+from io import BytesIO
+from PIL import Image
+from mindspore.mindrecord import FileWriter
+
+writer = FileWriter("train.mindrecord", shard_num=1, overwrite=True)
+writer.add_schema(cv_schema, "it is a cv dataset")   # 第二个参数是数据集描述
+writer.add_index(["file_name", "label"])             # 可选：按标量字段建索引
+
+data = []
+for i in range(100):
+    buf = BytesIO()
+    Image.new("RGB", ((i + 1) * 10, (i + 1) * 10), (255, 255, 255)).save(buf, "JPEG")
+    data.append({"file_name": f"{i + 1}.jpg", "label": i + 1, "data": buf.getvalue()})
+
+    if len(data) == 10:                 # 分批写，避免一次性占满内存
+        writer.write_raw_data(data)
+        data = []
+if data:
+    writer.write_raw_data(data)
+writer.commit()                         # 必须 commit，否则数据不落盘
+```
+
+- `write_raw_data(list_of_dict)` 一次写一批，字段必须与 schema 完全对应；`commit()` 之后才能读取。
+- 一个 writer 对应一组分片文件；`shard_num>1` 时自动切成多个 `.mindrecord`。
+- 需要加密时用 `mindspore.mindrecord.set_enc_key` / `set_enc_mode`（写入前）与 `set_dec_mode`（读取前）。
+
+### 4.3 现成数据集转存
+
+两种省事方式：
+
+```python
+# 方式一：Dataset.save —— 任意已加载的 Dataset 直接落盘
+dataset = ds.Cifar10Dataset("./cifar-10-batches-bin/")
+dataset.save("cifar10.mindrecord")
+
+# 方式二：*ToMR 转换类（面向原始数据集目录）
+from mindspore.mindrecord import Cifar10ToMR
+Cifar10ToMR("./cifar-10-batches-bin/", "./cifar10.mindrecord")
+```
+
+2.11 提供的转换类：`Cifar10ToMR`、`Cifar100ToMR`、`CsvToMR`、`ImageNetToMR`、`MnistToMR`、`TFRecordToMR`；另有 `FileReader`（读取原始记录）、`MindPage`（分页读取）。
+
+> ⚠️ 待核实：除 `Cifar10ToMR(source, destination)` 外，其余 `*ToMR` 的构造参数（如 `CsvToMR` 的 `columns_list`、`TFRecordToMR` 的 schema 文件）需按 `mindspore.mindrecord` API 页确认（doc-sources #34）。
+
+### 4.4 用 `MindDataset` 回读校验
+
+```python
+from mindspore.dataset import MindDataset, vision
+
+dataset = MindDataset(dataset_files="train.mindrecord", shuffle=False,
+                      columns_list=["file_name", "label", "data"], num_parallel_workers=4)
+
+print(dataset.get_col_names())        # ['file_name', 'label', 'data']
+print(dataset.get_dataset_size())     # 应为写入条数（100）
+
+# 抽样核对内容与 dtype
+for item in dataset.create_dict_iterator(output_numpy=True):
+    print(item["file_name"], item["label"], item["data"][:4])
+    break
+
+# 二进制字段需要自行解码后再送入网络
+dataset = dataset.map(operations=vision.Decode(), input_columns=["data"])
+```
+
+校验清单（转存后必须做）：
+
+1. `get_dataset_size()` 与源数据条数一致；
+2. `get_col_names()` 与 schema 字段一致、顺序符合预期；
+3. 抽样对比首/中/尾样本与原数据（数值、dtype、形状）；
+4. 分片写入时逐片 `MindDataset(dataset_files=[...])` 汇总条数等于全集；
+5. 多卡读取时用 `num_shards`/`shard_id` 或 `sampler=ds.DistributedSampler(...)`，不要每卡读全量。
+
+## 5. 迭代方式
 
 ```python
 # 字典迭代：按列名取值
@@ -147,7 +245,7 @@ for image, label in dataset:
 - `get_dataset_size()` 返回一个 epoch 的 batch 数，常用于日志与学习率调度。
 - 需要在管道里保留任意 Python 对象（如 tokenizer 输出、dict 结构）时，见官方"数据处理管道支持 Python 对象"与 `python_objects` 教程。
 
-## 5. 常见错误
+## 6. 常见错误
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
@@ -161,7 +259,7 @@ for image, label in dataset:
 | 训练 loss 抖动异常、样本重复 | `shuffle` 与 `repeat` 顺序不当 | 先 `shuffle` 后 `batch`，`repeat` 谨慎使用 |
 | `get_rank()` 报错 | 未 `communication.init()` | 先初始化通信再取 rank |
 
-## 6. 数据管道自检
+## 7. 数据管道自检
 
 1. `get_col_names()`、`get_dataset_size()`、单个 batch 的 shape/dtype 是否符合预期。
 2. 取 1 个 batch 可视化/打印，确认标签与图像对应关系正确。

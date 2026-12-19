@@ -22,10 +22,11 @@ author: YuYan
 - 混合精度带来的溢出、精度下降。
 - 单机多卡/多机多卡跑不起来、扩展性差（8 卡不提速）。
 - 需要在数据并行、半自动并行、自动并行之间选型。
+- 精度对不齐、偶发 NaN/Inf，需要定位到具体算子（Dump 采集与比对）。
 
 **不适用**
 
-- 网络还没跑通、loss 不收敛 → 先回模型开发/迁移技能。
+- 网络还没跑通、loss 完全不收敛 → 先回模型开发/迁移技能。
 - 算子级极致优化（Ascend C）→ [custom-operator](../custom-operator/SKILL.md)。
 
 ## 3. 输入信息（缺一不可）
@@ -85,7 +86,7 @@ author: YuYan
 | 单卡慢、算子耗时长 | 确认 `GRAPH_MODE` → 提到 `jit_level="O1"` → 开 AMP → 图算融合 |
 | 数据加载成为瓶颈 | `num_parallel_workers` 上调、`python_multiprocessing=True`、预取、把增强换成内置 transform |
 | OOM | 降 batch + 梯度累积、`ms.runtime.set_memory(optimize_level="O1")`、`ms.recompute`/`Cell.recompute()`、优化器并行 |
-| 混合精度 NaN/Inf | 检查 loss scale、提高 loss scale 初始值、BN 保持 fp32（`O2`）、定位溢出算子 |
+| 混合精度 NaN/Inf | 检查 loss scale、提高 loss scale 初始值、BN 保持 fp32（`O2`）、用 [accuracy-debugging.md](./references/accuracy-debugging.md) 定位溢出算子 |
 | 8 卡不加速 | 确认 `gradients_mean=True`、梯度融合 `comm_fusion`、数据分片正确、通信与计算重叠 |
 | step time 呈阶梯状跳变 | 动态 shape 触发重编译：固定 shape、`drop_remainder=True`、必要时 `jit(dynamic=1)` |
 
@@ -134,6 +135,8 @@ author: YuYan
 
 ## 10. 参考文件
 
-- [graph-and-mixed-precision.md](./references/graph-and-mixed-precision.md)
-- [distributed-training.md](./references/distributed-training.md)
-- [profiling-and-memory.md](./references/profiling-and-memory.md)
+- [graph-and-mixed-precision.md](./references/graph-and-mixed-precision.md)：图模式与编译等级、图算融合、混合精度等级与 loss scale。
+- [distributed-training.md](./references/distributed-training.md)：数据并行、半自动/自动并行、流水线并行参数、`msrun` 启动。
+- [profiling-and-memory.md](./references/profiling-and-memory.md)：Profiler 采集分析、内存优化、重计算。
+- [accuracy-debugging.md](./references/accuracy-debugging.md)：Dump 采集配置、产物读取、逐层比对、溢出定位。
+

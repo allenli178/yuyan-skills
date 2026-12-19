@@ -76,7 +76,7 @@ ms.set_context(mode=ms.GRAPH_MODE,
 
 `JitConfig` 的 `exc_mode` 取值：`auto`（框架自选）、`sink`（整图下发，仅昇腾支持）、`no_sink`（逐算子异步下发）。
 
-- 动态 shape 依赖 `O0`/`O1` + `ms.jit(dynamic=1)`（自动检测 shape 变化），下沉模式（`exc_mode="sink"`）要求静态 shape。
+- 动态 shape 依赖 `O0`/`O1` + `ms.jit(dynamic=1)`（自动检测 shape 变化），下沉模式（`exc_mode="sink"`）要求静态 shape；完整链路（数据侧 → 编译 → 导出 → Lite）见 [dynamic-shape.md](./dynamic-shape.md)。
   > ⚠️ 待核实：O1 对动态 shape 的具体限制（例如是否要求 batch 维固定），以及 `jit(dynamic=1)` 与 `exc_mode="sink"` 的组合是否互斥，需实测。
 - 数据管道侧建议 `dataset.batch(batch_size, drop_remainder=True)`，避免最后一个不完整 batch 触发重编译。
 - 若网络中存在 `None` 形状，优先在数据侧 padding 到固定长度，性能更可控。

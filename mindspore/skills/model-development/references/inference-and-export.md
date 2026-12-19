@@ -55,9 +55,7 @@ ms.export(net, dummy_input, file_name="net", file_format="MINDIR")
 
 ## 4. 动态 shape 导出
 
-- 训练侧动态 shape 受 `jit_level` 限制（O0/O1）；导出侧一般要求**固定 shape**。
-- 若业务必须变长输入，常用做法：导出固定最大 shape，或在 Lite 转换时指定输入 shape。
-  > ⚠️ 待核实：`ms.export` 对 `None` 维（动态轴）的支持情况与所需上下文配置，需按目标版本查 `mindspore.export` 文档。
+训练侧动态 shape 受 `jit_level` 限制（O0/O1），导出侧一般要求**固定 shape**；`None` 维导出的写法未在 2.11 文档明确。全链路（数据侧可变 batch → `jit(dynamic=1)` → 导出 → Lite）见 [dynamic-shape.md](../../../references/dynamic-shape.md)。
 
 ## 5. 转换为 MindSpore Lite 模型
 

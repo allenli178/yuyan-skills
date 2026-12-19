@@ -115,6 +115,7 @@ author: YuYan
 | [environment-and-versions.md](./references/environment-and-versions.md) | 安装方式、版本配套、环境变量、冒烟验证、常见安装报错 |
 | [graph-mode-constraints.md](./references/graph-mode-constraints.md) | 图模式 / PyNative 差异、`construct` 写法禁忌、`@ms.jit` 用法 |
 | [doc-sources.md](./references/doc-sources.md) | 官方文档/样例索引，以及全局"待核实"清单 |
+| [dynamic-shape.md](./references/dynamic-shape.md) | 动态 shape 全链路：数据侧可变 batch → `jit(dynamic=1)` → 导出 → Lite |
 | [skills/data-processing/SKILL.md](./skills/data-processing/SKILL.md) | 数据加载、transform、sampler、batch 组装、数据侧性能与多卡分片 |
 | [skills/torch-migration/references/api-mapping.md](./skills/torch-migration/references/api-mapping.md) | PyTorch ↔ MindSpore API 映射总表（迁移与日常开发均可查） |
 

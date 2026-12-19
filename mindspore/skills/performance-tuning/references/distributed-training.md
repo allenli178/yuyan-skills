@@ -174,18 +174,82 @@ ms.set_auto_parallel_context(
 - `comm_fusion`：按大小或索引融合 AllReduce，减少小包通信；`mode` 支持 `auto/size/index`。
 - `all_reduce_fusion_config=[...]`：按梯度索引手动指定融合点（与 `comm_fusion` 二选一即可）。
 
-## 6. 流水线并行（简述）
+## 6. 流水线并行（参数与最小示例）
+
+### 6.1 参数表
+
+| 参数 | 类型 | 含义 | 备注 |
+|---|---|---|---|
+| `pipeline_stages` | int | 流水线 stage 数，默认 `1`（即不切流水线） | 必须能整除 `device_num`；stage 数越多，stage 间负载越易不均 |
+| `pipeline_config` | dict | 流水线细项配置 | 见下表字段 |
+| `pipeline_result_broadcast` | bool | 是否把流水线结果广播到所有 rank | 属 `AUTO_PARALLEL` 组参数；语义细节见 API 页 |
+| `auto_pipeline` | bool | 自动流水线切分（实验性） | 属 `AUTO_PARALLEL` 组参数；与传统手工切 stage 二选一 |
+
+`pipeline_config` 常用字段：
+
+| 字段 | 取值 | 含义 |
+|---|---|---|
+| `pipeline_interleave` | `True`/`False` | 是否开启 Interleaved 调度（micro-batch 交错，减少空泡，显存占用上升） |
+| `pipeline_scheduler` | `gpipe` / `1f1b` / `seqpipe` / `seqvpp` / `seqsmartvpp` / `zero_bubble_v` | 流水调度算法；`seqsmartvpp` 要求流水线并行数为偶数 |
+| `pipeline_scheduler` 细节 | — | 2.11 新增 `zero_bubble_v` 等；各调度器的适用规模与空泡率差异需按官方流水线并行教程选择 |
+
+### 6.2 最小示例（`set_auto_parallel_context` 写法）
 
 ```python
-ms.set_auto_parallel_context(pipeline_stages=2,
-                             pipeline_config={"pipeline_interleave": False,
-                                              "pipeline_scheduler": "1f1b"})
+import mindspore as ms
+from mindspore import nn
+
+ms.set_auto_parallel_context(
+    parallel_mode=ms.ParallelMode.SEMI_AUTO_PARALLEL,
+    device_num=8,
+    pipeline_stages=2,                       # 8 卡切成 2 个 stage
+    pipeline_config={
+        "pipeline_interleave": False,
+        "pipeline_scheduler": "1f1b",
+    },
+    strategy_ckpt_save_file="./strategy/pipeline_strategy.ckpt",
+)
+
+# 网络需按 stage 手工划分：每个 Cell 对应一个 stage
+class Stage0(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.layers = nn.SequentialCell([...])
+
+    def construct(self, x):
+        return self.layers(x)
+
+class Stage1(nn.Cell):
+    def __init__(self):
+        super().__init__()
+        self.layers = nn.SequentialCell([...])
+
+    def construct(self, x):
+        return self.layers(x)
+
+net = nn.SequentialCell([Stage0(), Stage1()])
+net = nn.PipelineCell(net, micro_size=4)     # 每个 stage 内切 4 个 micro-batch
 ```
 
-- 需要先把网络按 stage 划分成多个 Cell，再 `PipelineCell` 包装（具体写法随版本变化）。
-- `pipeline_scheduler` 在 2.11 支持 `gpipe`/`1f1b`/`seqpipe`/`seqvpp`/`seqsmartvpp`/`zero_bubble_v`（应用 `seqsmartvpp` 时流水线并行数必须为偶数）。
-- `AutoParallel.pipeline(stages=2, output_broadcast=False, interleave=False, scheduler="1f1b")` 是 2.11 的推荐写法。
-  > ⚠️ 待核实：`PipelineCell` 在 2.11 的推荐写法与 `pipeline_config` 各可选项的实际生效条件。
+### 6.3 `AutoParallel` 写法（2.11 推荐入口）
+
+```python
+from mindspore.parallel.auto_parallel import AutoParallel
+
+net = AutoParallel(MyNet(), parallel_mode="semi_auto")
+net.pipeline(stages=2, output_broadcast=False, interleave=False, scheduler="1f1b")
+```
+
+- `AutoParallel.pipeline(...)` 的参数名（`stages`/`output_broadcast`/`interleave`/`scheduler`）与 `set_auto_parallel_context` 的字段一一对应，二选一即可，不要重复设置。
+
+### 6.4 注意事项
+
+1. 流水线并行必须与**数据并行/模型并行组合**使用（纯流水线只有 stage 维）；总卡数 = stage 数 × 数据并行数 × 模型并行数。
+2. stage 划分要**按计算量与显存手工配平**，不能平均切层数；配平差会出现某 stage 长期空等。
+3. `micro_size` 越大空泡越少，但显存与通信次数上升；先用 `micro_size=4` 起步。
+4. `pipeline_interleave=True` 与 `seqvpp`/`seqsmartvpp` 属于进阶组合，调试期先用 `1f1b` 打通。
+
+> ⚠️ 待核实：`PipelineCell` 在 2.11 的推荐写法（是否需要 `PipelineCell` 之外的重计算/共享权重处理）、`pipeline_config` 各字段的实际生效条件，以及 `pipeline_result_broadcast`/`auto_pipeline` 的语义（doc-sources #21、#36）。仅需入口级了解时，直接看官方"流水线并行"教程。
 
 ## 7. 多机注意事项
 

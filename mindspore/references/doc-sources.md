@@ -26,6 +26,10 @@ MindSpore 官网文档路径形如 `https://www.mindspore.cn/docs/zh-CN/<版本>
 | 数据变换 API（vision/text/audio/transforms） | https://www.mindspore.cn/docs/zh-CN/r2.11.0/api_python/mindspore.dataset.transforms.html |
 | API：`mindspore.dataset.GeneratorDataset` | https://www.mindspore.cn/docs/zh-CN/r2.11.0/api_python/dataset/mindspore.dataset.GeneratorDataset.html |
 | API：`mindspore.dataset.DatasetCache` | https://www.mindspore.cn/docs/zh-CN/r2.11.0/api_python/dataset/mindspore.dataset.DatasetCache.html |
+| MindRecord 格式转换（schema / FileWriter / `*ToMR`） | https://www.mindspore.cn/tutorials/zh-CN/r2.11.0/dataset/record.html |
+| API：`mindspore.mindrecord`（FileWriter / FileReader / `*ToMR`） | https://www.mindspore.cn/docs/zh-CN/r2.11.0/api_python/mindspore.mindrecord.html |
+| Dump 功能调试（配置项、产物、比对样例） | https://www.mindspore.cn/tutorials/zh-CN/r2.11.0/debug/dump.html |
+| API：`mindspore.mint`（含 `mint.nn` / `mint.optim` / `mint.distributed`） | https://www.mindspore.cn/docs/zh-CN/r2.11.0/api_python/mindspore.mint.html |
 | 自定义算子（总览） | https://www.mindspore.cn/tutorials/zh-CN/r2.11.0/custom_program/op_custom.html |
 | AOT 自定义算子（Ascend C，昇腾） | https://www.mindspore.cn/tutorials/zh-CN/r2.11.0/custom_program/operation/op_custom_ascendc.html |
 | AOT 自定义算子（CPU/GPU） | https://www.mindspore.cn/tutorials/zh-CN/r2.11.0/custom_program/operation/op_custom_aot.html |
@@ -118,20 +122,31 @@ MindSpore 官网文档路径形如 `https://www.mindspore.cn/docs/zh-CN/<版本>
 | 数据增强优化：`map` 的 `num_parallel_workers`（默认 8）、`export OPTIMIZE=true` 启用融合算子、`Compose` 合并多个变换降低 CPU 竞争 | 数据处理性能优化 |
 | 缓存服务：`dataset-cache --start` / `-g` / `--list_sessions` / `--destroy_session` / `--stop`；`ds.DatasetCache(session_id, size=0, spilling=False, num_connections=12)`，可挂在加载接口或 `.map(..., cache=...)`；仅支持单节点、仅 Linux | 单节点数据缓存 |
 | 2.11 `mindspore.dataset` 常用接口（`*Dataset`、`GeneratorDataset`、`map`、`batch`、`create_*_iterator`）未见破坏性变更；变化集中在运行上下文（`ms.set_device`） | 数据处理概述 + 各 API 页 |
+| MindRecord 由数据文件 + 索引文件（`.db`）组成，单文件建议 <20G、大数据集按 `shard_num` 分片，数据/索引文件不支持重命名；schema 为 `{字段: {"type": ..., "shape": [...]}}`，变长用 `shape: [-1]`，示例类型 `string`/`int32`/`int64`/`bytes` | MindRecord 格式转换 |
+| `FileWriter(file_name, shard_num=1, overwrite=True)` + `add_schema(schema, desc)` + `add_index([...])` + `write_raw_data(list)` + `commit()`；`commit()` 前不可读 | MindRecord 格式转换 |
+| 现成数据集转存两条路：`Dataset.save("x.mindrecord")`，或 `mindspore.mindrecord` 的 `Cifar10ToMR`/`Cifar100ToMR`/`CsvToMR`/`ImageNetToMR`/`MnistToMR`/`TFRecordToMR`（示例 `Cifar10ToMR(source, destination)`） | MindRecord 格式转换 + `mindspore.mindrecord` API 索引 |
+| 回读用 `MindDataset(dataset_files=..., shuffle=..., columns_list=...)`；二进制字段需自行 `Decode`；`get_col_names()`/`get_dataset_size()` 可做转存校验 | MindRecord 格式转换 |
+| Dump 入口边界：动态图 Dump 已完全迁移到 msprobe；静态图 Ascend `ms_backend` 与 CPU/GPU 后端仍由框架 `MINDSPORE_DUMP_CONFIG` 使能，后续也会迁移；Dump 不支持异构训练 | Dump 功能调试 |
+| Dump 配置：`common_dump_settings`（`op_debug_mode` 0/3/4、`dump_mode` 0/1/2、`path`、`net_name`、`iteration`、`saved_data` tensor/statistic/full、`input_output` 0/1/2、`kernels`、`support_device`、`statistic_category`）与 `e2e_dump_settings`（`enable`、`trans_flag`、`stat_calc_mode`、`device_stat_precision_mode`、`sample_mode`/`sample_num`、`save_kernel_args`） | Dump 功能调试 |
+| Dump 环境变量：`MINDSPORE_DUMP_CONFIG` 指向 json；`path` 为空时落盘到 `$MS_DIAGNOSTIC_DATA_PATH/debug_dump`；必须在脚本执行前、`communication.init()` 之前设置 | Dump 功能调试 |
+| Dump 产物：`rank_{id}/{net_name}/{graph_id}/{iteration}/` 下的 `.npy`（命名 `{op_type}.{op_name}.{task_id}.{stream_id}.{timestamp}.{io}.{slot}.{format}.{dtype}.npy`）与 `statistic.csv`，另生成 `ms_output_trace_code_graph_{graph_id}.ir/.pb`、`ms_execution_order_graph_{graph_id}.csv`；`bfloat16`/`int4`/`uint1` 落盘转 `float32`/`int8`/`uint8` | Dump 功能调试 |
+| Dump 平台能力差异：统计信息 dump 在 CPU 不支持、GPU 仅 host；数据采样 dump 与溢出 dump 仅 Ascend 支持；CPU/GPU 不支持 Dump 常量数据 | Dump 功能调试 |
+| `mindspore.mint` 定位：实验性接口，`O0`/PyNative 下性能优于 `ops`，暂不支持 CPU/GPU 后端；含 `mint.nn`（Linear/Conv/BatchNorm/LayerNorm/Dropout/Embedding/各类 Loss）、`mint.optim`（SGD/Adam/AdamW/FusedAdamW）、`mint.distributed`、`mint.linalg`、`mint.special` | `mindspore.mint` API 页 |
+| `set_auto_parallel_context` 参数分组：`pipeline_stages`/`pipeline_config` 属公共组（Common），`pipeline_result_broadcast`/`auto_pipeline` 属 `AUTO_PARALLEL` 组 | `mindspore.set_auto_parallel_context` API 页 |
 
 ## 3. 待核实清单
 
-33 条按"**能不能靠文档解决**"分三类，编号保持不变（正文引用 `#n` 即指本表编号）。已解决的条目从本表移除，并在第 2 节记录结论。
+37 条按"**能不能靠文档解决**"分三类，编号保持不变（正文引用 `#n` 即指本表编号）。已解决的条目从本表移除，并在第 2 节记录结论。
 
 **三类的处理节奏**
 
 | 类别 | 含义 | 节奏 |
 |---|---|---|
-| A 查文档即可 | 2.11 API 页/教程页已有明确答案，只是尚未回填 | 下一个文档整理批次内**逐条清零**（预计一轮可清 18 条）；回填后移入第 2 节 |
+| A 查文档即可 | 2.11 API 页/教程页已有明确答案，只是尚未回填 | 下一个文档整理批次内**逐条清零**（预计一轮可清 22 条）；回填后移入第 2 节 |
 | B 需环境实测 | 文档表述含糊或与行为可能不一致，必须在 2.11 + CANN 9.x 环境跑一次 | 随 `examples/` 最小工程落地，按"影响主流程 → 细节参数"排序；先做 #3/#5/#7 |
 | C 文档自相矛盾 | 同一版本不同页面说法冲突，技能内不自行裁定 | 正文统一以 API 页为准并标注冲突；累计后向 atomgit `mindspore/docs` 提 issue |
 
-### 3.1 A 类：查文档即可（18 条）
+### 3.1 A 类：查文档即可（22 条）
 
 | # | 条目 | 出现位置 | 影响面 | 清理节奏 / 验证途径 |
 |---|---|---|---|---|
@@ -153,20 +168,24 @@ MindSpore 官网文档路径形如 `https://www.mindspore.cn/docs/zh-CN/<版本>
 | 30 | `bucket_by_sequence_length` 的 2.11 参数名与 `pad_info` 取值格式 | `skills/data-processing/references/sampler-and-batching.md` | 高：变长序列（NLP）管线必需 | 查 `Dataset.bucket_by_sequence_length` API 页；回填后给最小示例 |
 | 31 | `GeneratorDataset` 的 `max_rowsize` 单位与默认值 | `skills/data-processing/references/data-pipeline.md` | 中：共享内存报错时才用到 | 查 `GeneratorDataset` API 页；回填代码注释 |
 | 32 | 自动数据增强（`dataset/augment`）与"自动调优"类能力在 2.11 的入口与可用性 | `skills/data-processing/SKILL.md` | 低：非主流程 | 查 `dataset/augment.html` + Release Notes；无则正文改为"2.11 未收录" |
+| 34 | MindRecord schema 支持的完整类型集合（`float32`/`float64`/`bool`/多维 `shape` 等）与 `CsvToMR`/`TFRecordToMR` 等转换类的构造参数 | `skills/data-processing/references/data-pipeline.md` | 中：转存失败或字段类型不匹配 | 查 `FileWriter.add_schema` 与 `mindspore.mindrecord` 各 `*ToMR` API 页 |
+| 35 | CPU/GPU 后端 Dump 的 JSON 字段差异（是否支持 `op_debug_mode`/`statistic_category`）与 `sample_mode` 支持范围 | `skills/performance-tuning/references/accuracy-debugging.md` | 中：非昇腾环境按本文配置会失效 | 查 `debug/dump` 教程 CPU/GPU 小节 |
+| 36 | `pipeline_result_broadcast`、`auto_pipeline` 等参数的确切语义与生效条件 | `skills/performance-tuning/references/distributed-training.md` | 中：自动流水线切分是否可用 | 查 `set_auto_parallel_context` 与 `AutoParallel` API 页 |
+| 37 | `mint.optim.AdamW` 等优化器的参数名（`lr`/`weight_decay`/`betas`）与是否存在对应 lr scheduler | `skills/torch-migration/SKILL.md` | 中：mint 训练闭环能否直接照抄 | 查 `mindspore.mint.optim` API 页 |
 
 ### 3.2 B 类：需环境实测（12 条）
 
 | # | 条目 | 出现位置 | 影响面 | 清理节奏 / 验证途径 |
 |---|---|---|---|---|
 | 2 | `MS_ASCEND_CHECK_OVERFLOW_MODE` 的合法取值与是否仍生效——2.11 的环境变量清单未收录该变量 | `references/environment-and-versions.md`、`skills/performance-tuning/references/graph-and-mixed-precision.md` | 中：溢出定位手段 | 昇腾精度调优文档 + 设 `INFNAN_MODE` 跑一次故意溢出用例；无效则改用 loss scale 检测 |
-| 3 | `jit_level=O1` 对动态 shape 的支持边界（是否要求 batch 维固定）；`jit(dynamic=1)` 与 `exc_mode` 的组合限制 | `references/graph-mode-constraints.md` | **高**：动态 shape 训练是否可行 | 2.11 环境跑可变 batch 用例，分别试 `O0/O1` × `dynamic=0/1`；优先做 |
+| 3 | `jit_level=O1` 对动态 shape 的支持边界（是否要求 batch 维固定）；`jit(dynamic=1)` 与 `exc_mode` 的组合限制 | `references/graph-mode-constraints.md`、`references/dynamic-shape.md` | **高**：动态 shape 训练是否可行 | 2.11 环境跑可变 batch 用例，分别试 `O0/O1` × `dynamic=0/1`；优先做 |
 | 5 | 2.11 中 `func_type="hybrid"/"tbe"/"akg"/"aicpu"/"julia"` 是否完全不可用（API 页只列 `aot`/`pyfunc`，但旧教程仍在流转） | `skills/custom-operator/SKILL.md`、`skills/custom-operator/references/ops-custom-and-debug.md` | **高**：旧算子工程能否迁移 | 2.11 环境构造 `ops.Custom(func_type="tbe")` 看是否抛 `ValueError`；优先做 |
-| 7 | `Model.train(dataset_sink_mode=True)` 与动态 shape / 可变 batch 的组合限制 | `skills/performance-tuning/references/profiling-and-memory.md` | **高**：下沉能否与变长数据共存 | 2.11 环境用 `drop_remainder=False` + sink 跑 2 个 epoch；优先做 |
+| 7 | `Model.train(dataset_sink_mode=True)` 与动态 shape / 可变 batch 的组合限制 | `skills/performance-tuning/references/profiling-and-memory.md`、`references/dynamic-shape.md` | **高**：下沉能否与变长数据共存 | 2.11 环境用 `drop_remainder=False` + sink 跑 2 个 epoch；优先做 |
 | 8 | `ms.export` 的 `file_format="ONNX"` 在 2.11 的算子/后端覆盖范围 | `skills/model-development/references/inference-and-export.md` | 中：跨框架交付 | 用 ResNet/Transformer 各导一次，记录失败算子 |
 | 9 | `mindspore.EarlyStopping` 是否为顶层导出（2.11 仅有 `mindspore.train.EarlyStopping` 页面） | `skills/model-development/references/training-and-evaluation.md` | 低：写错导入路径 | `python -c "import mindspore as ms; print(hasattr(ms,'EarlyStopping'))"` |
 | 10 | 图算融合在 2.11 是否默认开启、`enable_graph_kernel` 是否仍可用（该参数已从 `set_context` 参数表移除） | `SKILL.md`、`skills/performance-tuning/references/graph-and-mixed-precision.md` | 中：性能基线是否已含融合 | 对比设/不设 `MS_DEV_GRAPH_KERNEL_FLAGS` 的 step time；看 `set_context` 是否抛未知参数 |
 | 15 | 优化器状态在 ckpt 中的键名前缀与加载方式（断点续训） | `skills/model-development/references/training-and-evaluation.md` | 高：断点续训正确性 | 保存后打印 `param_dict.keys()` 与 `net.parameters_dict().keys()` 对比 |
-| 17 | `ms.export` 对 `None` 维（动态轴）的支持情况与所需上下文配置 | `skills/model-development/references/inference-and-export.md` | 中：动态 shape 导出 | 用 `None` 维导出 MINDIR，再用 Lite 转换验证 |
+| 17 | `ms.export` 对 `None` 维（动态轴）的支持情况与所需上下文配置 | `skills/model-development/references/inference-and-export.md`、`references/dynamic-shape.md` | 中：动态 shape 导出 | 用 `None` 维导出 MINDIR，再用 Lite 转换验证 |
 | 18 | `mindspore_lite` 的 `Context` 设备字段命名（如 `context.ascend.device_id`） | `skills/model-development/references/inference-and-export.md` | 低：端侧推理脚本 | 按所装 `mindspore_lite` 版本 `help(Context)` 校验 |
 | 27 | 手动 all_reduce 的推荐入口（`ops.AllReduce` / mint.distributed / comm_func） | `skills/torch-migration/references/api-mapping.md` | 中：自定义梯度聚合 | 单机 2 卡实测三者可用性，保留一个主入口 |
 | 33 | 多卡数据分片与 `dataset_sink_mode` 组合时"每卡 batch 数必须一致"的具体校验方式 | `skills/data-processing/references/distributed-and-cache.md` | 中：多卡吞吐与正确性 | 2 卡跑 `msrun`，统计各卡 `get_dataset_size()` 与总样本数 |
