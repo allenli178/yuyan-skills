@@ -64,7 +64,8 @@ author: YuYan
 **逐项细节（收敛自各子技能原文，避免遗漏）**
 
 1. **`ms.jit` 签名**：`jit(function=None, *, capture_mode='ast', jit_level='O0', dynamic=0, fullgraph=False, backend='', **options)`；`capture_mode` 取 `ast/bytecode/trace`；`jit_level` 仅 `O0/O1` 且仅在 `ms_backend` 下生效；`backend="GE"` 自 2.9.0 弃用，`infer_boost` 自 2.10.0 弃用。`JitConfig` 现为 `JitConfig(jit_level="", exc_mode="auto", jit_syntax_level="", debug_level="RELEASE", infer_boost="off", **kwargs)`，`exc_mode` 取 `auto/sink/no_sink`（`sink` 仅昇腾）。
-2. **精度模式默认值**：`precision_mode` 由旧文档常写的 `force_fp16` 改为 **`must_keep_origin_dtype`**；入口也从 `set_context(ascend_config=...)` 迁到 `ms.device_context.ascend.op_precision.precision_mode(...)`。
+2. **精度模式入口**：`set_context(ascend_config={"precision_mode": ...})` 已标注弃用，新入口为 `ms.device_context.ascend.op_precision.precision_mode(...)`；r2.11 的 `set_context` API 页仍写该参数默认 `"force_fp16"`，与新入口默认值是否一致存疑。
+   > ⚠️ 待核实：`precision_mode` 在新旧入口下的默认值（`force_fp16` vs `must_keep_origin_dtype`），doc-sources #38。
 3. **编译缓存与存图**：`enable_compile_cache`/`compile_cache_path`/`save_graphs`/`save_graphs_path` 仍可用但官方建议改用环境变量 `MS_COMPILER_CACHE_ENABLE`、`MS_COMPILER_CACHE_PATH`、`MS_DEV_SAVE_GRAPHS`、`MS_DEV_SAVE_GRAPHS_PATH`。
 4. **内存参数**：迁到 `ms.runtime.set_memory(init_size="2GB", increase_size="2GB", max_size="1024GB", optimize_level="O0", huge_page_reserve_size="0GB")`；`memory_optimize_level`/`max_device_memory`/`mempool_block_size` 仍可用但已弃用。
 5. **`amp` 的 `auto` 等级**：`auto_whitelist` 转低精度、`auto_blacklist` 保 fp32、`promote_list` 提升到输入中最高浮点精度、其余沿用输入类型；Cell 上 `to_float` 优先于 `auto`；`Model`/`build_train_network` 训练已转换网络时须把 `amp_level`/`level` 设为 `O0` 避免重复转换。
@@ -72,7 +73,7 @@ author: YuYan
 7. **Profiler 细节**：`mindspore.profiler.profile(activities, with_stack, profile_memory, data_process, parallel_strategy, start_profile, hbm_ddr, pcie, sync_enable, record_shapes, schedule, on_trace_ready, experimental_config)`；配合 `schedule` 与 `step()` 做区间采集；`DynamicProfilerMonitor(cfg_path, output_path)` 与 `MS_PROFILER_OPTIONS`、mstx 为不改脚本的替代方案。
 8. **`EarlyStopping` 类路径**：`mindspore.train.EarlyStopping(monitor='eval_loss', min_delta=0, patience=0, verbose=False, mode='auto', baseline=None, restore_best_weights=False)`；`monitor` 支持 `'loss'`、`'eval_loss'` 及 `Model` 的 metric 名，`train()` 路径下请用 `'loss'`。
 9. **Ascend C 相关路径**：教程 `tutorials/zh-CN/r2.11.0/custom_program/operation/op_custom_ascendc.html`；用例目录 `atomgit.com/mindspore/mindspore/tree/v2.11.0/tests/st/custom/ops_custom/ascendc`；自研算子用 `custom_compiler` 离线编译部署，参数见 [ascendc-workflow.md](./skills/custom-operator/references/ascendc-workflow.md)。
-10. **昇腾侧 `jit_level` 选择**：自定义算子官方样例使用 `jit_config={"jit_level": "O0"}`，避免优化阶段与自定义算子的 IR 定义冲突；2.11 无 `O2`。
+10. **昇腾侧 `jit_level` 选择**：自定义算子官方样例使用 `ms.jit(jit_level="O0")`，避免优化阶段与自定义算子的 IR 定义冲突；`jit_level` 只有 `O0`/`O1`，不存在 `"O2"`。
 
 > 上述变化同时意味着：**网上大量 2.4/2.5 教程不能直接照抄**。遇到示例与本文冲突时，以 r2.11.0 文档为准，并在结论里说明版本前提。
 
@@ -101,12 +102,13 @@ author: YuYan
 ## 4. 跨子技能通用约定
 
 1. **先确认环境再写代码**：先确认 MindSpore 版本、`device_target`、CANN 版本（昇腾）；不确定时给出 `python -c "import mindspore;print(mindspore.__version__)"` 之类的自查命令。
-2. **上下文接口按 2.11 写法**：设备用 `ms.set_device("Ascend", 0)`，执行模式仍用 `ms.set_context(mode=ms.GRAPH_MODE)`；不要写 1.x 的 `context.set_context`、`TensorAdd` 等旧接口。`set_context` 的其余参数（内存、同步、精度模式、编译选项）在 2.11 已给出新入口，见 [environment-and-versions.md](./references/environment-and-versions.md) 第 4 节。
-3. **图模式约束优先**：任何在 `construct` 内使用 NumPy、Python 打印、依赖 Tensor 数值的分支、in-place 修改的写法都有风险，统一按 [graph-mode-constraints.md](./references/graph-mode-constraints.md) 校验。
-4. **代码必须可运行**：给完整可复制片段时，包含 import、context 设置、形状/数据类型假设；伪代码要显式标注。
-5. **区分三种正确性**：能跑通（不报错）、数值正确（与参考实现对齐）、性能达标（有 profiling 数据）。不要把"能跑"当成"正确"。
-6. **标注不确定项**：`⚠️ 待核实` + 说明"需查哪一版文档的哪一节"，而不是给一个看似确定的答案。
-7. **最小改动**：迁移或调优时优先改配置与调用方式，不要一上来重写网络结构。
+2. **上下文接口按 2.11 写法**：设备用 `ms.set_device("Ascend", 0)`，执行模式仍用 `ms.set_context(mode=ms.GRAPH_MODE)`，编译等级用 `ms.jit(jit_level="O0"/"O1")`；不要写 1.x 的 `context.set_context`、`TensorAdd` 等旧接口。`set_context` 的其余参数（内存、同步、精度模式、编译选项）在 2.11 已给出新入口，见 [environment-and-versions.md](./references/environment-and-versions.md) 第 4 节。
+3. **`O2` 的写法约定**：全文凡是"混合精度等级"的 `O2`，一律写成 `amp_level="O2"`（`build_train_network` 写 `level="O2"`，`Model` 写 `amp_level="O2"`）；`jit_level` 自 2.11 起只有 `O0`/`O1`，`"O2"` 已弃用，出现"无 O2"的表述时都指编译等级。
+4. **图模式约束优先**：任何在 `construct` 内使用 NumPy、Python 打印、依赖 Tensor 数值的分支、in-place 修改的写法都有风险，统一按 [graph-mode-constraints.md](./references/graph-mode-constraints.md) 校验。
+5. **代码必须可运行**：给完整可复制片段时，包含 import、context 设置、形状/数据类型假设；伪代码要显式标注。
+6. **区分三种正确性**：能跑通（不报错）、数值正确（与参考实现对齐）、性能达标（有 profiling 数据）。不要把"能跑"当成"正确"。
+7. **标注不确定项**：`⚠️ 待核实` + 说明"需查哪一版文档的哪一节"，而不是给一个看似确定的答案。
+8. **最小改动**：迁移或调优时优先改配置与调用方式，不要一上来重写网络结构。
 
 ## 5. 共享参考（跨子技能复用）
 

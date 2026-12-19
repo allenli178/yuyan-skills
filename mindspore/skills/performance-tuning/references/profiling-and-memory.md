@@ -120,7 +120,7 @@ for _ in range(300):
 | 降 batch + 梯度累积 | 训练脚本逻辑 | 训练变慢，需调 BN 行为 |
 | 内存优化级别 | `ms.runtime.set_memory(optimize_level="O1")` | 编译时间增加，可能影响性能 |
 | 限制设备内存 | `ms.runtime.set_memory(max_size="30GB")` | 只是上限，不减少需求 |
-| 虚拟内存 offload | `ms.set_context(memory_offload="ON")`（⚠️ 2.11 参数表中已无该项，迁移前核实） | 有 H2D/D2H 开销，图编译等级为 O0 时不生效 |
+| 虚拟内存 offload | 旧写法 `set_context(memory_offload="ON")`（⚠️ 2.11 参数表中已无该项，新入口待核实） | 有 H2D/D2H 开销，图编译等级为 O0 时不生效 |
 | 重计算 | `cell.recompute()` / `ms.recompute(block, args)` | 计算换内存，step time 上升 |
 | 优化器并行 | `enable_parallel_optimizer=True` 或 `AutoParallel.hsdp(...)` | 通信增加，需多卡 |
 | 混合精度 | `amp_level="O2"` | 精度风险 |
@@ -172,7 +172,7 @@ ms.runtime.set_memory(optimize_level="O1")
 ## 5. 单卡优化顺序（建议执行顺序）
 
 1. 确认 `GRAPH_MODE`，`jit_level` 提到 `O1`（静态 shape；需要整图下沉时加 `exc_mode="sink"`）。
-2. 开 AMP（`O2`，2.11 可试 `auto`），跑精度回归。
+2. 开 AMP（`amp_level="O2"`，2.11 可试 `auto`），跑精度回归。
 3. Profiler 采集，找 TopN 算子：
    - 小算子密集 → 图算融合（`MS_DEV_GRAPH_KERNEL_FLAGS`）、合并算子；
    - 单算子慢 → 换实现或上自定义算子。

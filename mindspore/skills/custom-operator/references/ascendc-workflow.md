@@ -312,12 +312,18 @@ import numpy as np
 import mindspore as ms
 
 ms.set_device("Ascend", 0)
-ms.set_context(mode=ms.GRAPH_MODE, jit_config={"jit_level": "O0"})
+# 执行模式仍用 set_context；其余参数的新旧入口见 environment-and-versions.md 第 4 节
+ms.set_context(mode=ms.GRAPH_MODE)
 
-# net 定义见 SKILL.md 第 4 节
+# 自定义算子场景固定用 O0 编译（等价于旧写法 jit_config={"jit_level": "O0"}）
+@ms.jit(jit_level="O0")
+def run(x, y):
+    # net 定义见 SKILL.md 第 4 节
+    return net(x, y)
+
 x = np.random.randn(8, 2048).astype(np.float16)
 y = np.random.randn(8, 2048).astype(np.float16)
-out = net(ms.Tensor(x), ms.Tensor(y)).asnumpy()
+out = run(ms.Tensor(x), ms.Tensor(y)).asnumpy()
 
 ref = (x + y).astype(np.float16)
 np.testing.assert_allclose(out, ref, rtol=1e-3, atol=1e-3)

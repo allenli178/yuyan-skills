@@ -115,13 +115,14 @@ class AddCustomNet(nn.Cell):
                                      out_dtype=lambda x, _: x,
                                      func_type="aot")
 
-    @ms.jit(backend="ms_backend")
+    @ms.jit(jit_level="O0", backend="ms_backend")
     def construct(self, x, y):
         return self.custom_add(x, y)
 
 
 ms.set_device("Ascend", 0)
-ms.set_context(mode=ms.GRAPH_MODE, jit_config={"jit_level": "O0"})
+# 执行模式仍用 set_context；其余参数的新旧入口见 references/environment-and-versions.md 第 4 节
+ms.set_context(mode=ms.GRAPH_MODE)
 
 # Python 侧 infer shape
 net = AddCustomNet("AddCustom")
@@ -134,7 +135,7 @@ print(net(ms.Tensor(x), ms.Tensor(y)).shape)
 ```
 
 - 接入 **CANN 内置算子**（如 `aclnnCast`、`aclnnMul`）时同样用 `func_type="aot"`，此时需要 `CustomRegOp` 生成 `reg_info`；自己用 Ascend C 开发的算子不需要。
-- 昇腾侧自定义算子建议 `jit_config={"jit_level": "O0"}`（官方样例即如此），避免优化阶段与自定义算子的 IR 定义冲突。2.11 中 `jit_level` 只有 `O0`/`O1`，不要写 `O2`。
+- 昇腾侧自定义算子建议 `ms.jit(jit_level="O0")`（官方样例即如此），避免优化阶段与自定义算子的 IR 定义冲突。2.11 中 `jit_level` 只有 `O0`/`O1`，不存在 `jit_level="O2"`。
 - **动态图场景**：官方建议改用 `ops.CustomOpBuilder`（见 [ascendc-workflow.md](./references/ascendc-workflow.md) 第 8 节），且当前动态图只支持输入输出均为 Tensor 类型，静态图 `O0/O1` 无此限制。
 
 ### 步骤 7：验证
@@ -160,7 +161,7 @@ print(net(ms.Tensor(x), ms.Tensor(y)).shape)
 | `AppendIrDefs ... inputs may have changed` / `infer ir outputs failed` | `reg_info` 与算子原型的输入输出名或规格不一致 | 逐字对齐名称与 dtype/format |
 | `EZ3003: No supported Ops kernel and engine are found for [aclnnXXX]` | 算子包未安装/未加到 `ASCEND_CUSTOM_OPP_PATH`，或 SoC 不匹配 | 安装 `.run` 包或设置环境变量，确认编译目标 SoC |
 | 调用时 shape 推导失败 | `out_shape` 函数签名或返回值不对 | 逐元素算子用 `lambda x, _: x`；多输出返回 tuple |
-| 图模式下随机报 IR 错误 | 编译优化等级过高或算子被下沉 | 设 `jit_config={"jit_level": "O0"}` 后重试（2.11 无 `O2`） |
+| 图模式下随机报 IR 错误 | 编译优化等级过高或算子被下沉 | 用 `ms.jit(jit_level="O0")` 重试（`jit_level` 无 `"O2"`） |
 | 精度与参照实现差很多 | kernel 中 tile 边界/尾块处理错误、fp16 累加 | 先用小 shape 对齐，再放大；必要时用 fp32 累加 |
 
 更多编译/运行期日志定位方法见 [ops-custom-and-debug.md](./references/ops-custom-and-debug.md)。

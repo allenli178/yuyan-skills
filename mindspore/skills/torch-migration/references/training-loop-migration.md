@@ -39,7 +39,8 @@ from mindspore import nn
 from mindspore.dataset import transforms, vision
 
 ms.set_device("Ascend", 0)          # 2.11：设备与卡号
-ms.set_context(mode=ms.GRAPH_MODE)  # 执行模式
+# 执行模式仍用 set_context；其余参数的新旧入口见 references/environment-and-versions.md 第 4 节
+ms.set_context(mode=ms.GRAPH_MODE)
 ms.set_seed(1)
 
 net = Net()
@@ -141,6 +142,7 @@ sampler = DistributedSampler(dataset)
 import mindspore as ms
 from mindspore.communication import init, get_rank, get_group_size
 
+# 执行模式仍用 set_context；其余参数的新旧入口见 references/environment-and-versions.md 第 4 节
 ms.set_context(mode=ms.GRAPH_MODE)
 ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.DATA_PARALLEL,
                              gradients_mean=True)

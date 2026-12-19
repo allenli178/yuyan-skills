@@ -46,7 +46,8 @@ author: YuYan
 import mindspore as ms
 
 ms.set_device("Ascend", 0)                       # 2.11 推荐：设备 + 卡号
-ms.set_context(mode=ms.GRAPH_MODE)               # 执行模式
+# 执行模式仍用 set_context；其余参数的新旧入口见 references/environment-and-versions.md 第 4 节
+ms.set_context(mode=ms.GRAPH_MODE)
 ms.set_seed(1)
 ```
 

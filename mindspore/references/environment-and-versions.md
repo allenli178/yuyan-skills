@@ -77,7 +77,7 @@ python -c "import mindspore as ms; print(ms.get_context('device_target'))"
 import mindspore as ms
 
 ms.set_device("Ascend", 0)          # = device_target + device_id（2.11 推荐）
-ms.set_context(mode=ms.GRAPH_MODE)  # 执行模式仍通过 set_context 设置；训练默认图模式
+ms.set_context(mode=ms.GRAPH_MODE)  # 执行模式仍用 set_context；其余参数的新旧入口见本节下方对照表
 ```
 
 > **2.11 结论**：`set_context(device_target=..., device_id=...)` 已弃用，改用 `ms.set_device(device_target, device_id=None)`，并建议在 `ms.communication.init()` 之前调用。差异全量见 [主 SKILL §2.1 版本差异总表](../SKILL.md#ver-diff)。
@@ -98,7 +98,7 @@ ms.set_context(mode=ms.GRAPH_MODE)  # 执行模式仍通过 set_context 设置�
 - 默认 `mode` 为 `PYNATIVE_MODE`，但官方教程与性能基线通常以 `GRAPH_MODE` 为准；两者行为差异见 [graph-mode-constraints.md](./graph-mode-constraints.md)。
 - 2.11 的快速入门与数据并行教程都**不再显式设置 `device_target`**：不设置时框架按所装 MindSpore 包对应的后端选择（Ascend 包默认 Ascend）。多卡或需要指定卡号时仍建议显式 `ms.set_device()`。
 - 一旦网络初始化，不要切换 `mode`，部分算子在两种模式下实现不同。
-- 图编译相关参数（`jit_config`、内存参数、精度模式）必须在建网/初始化之前设置。
+- 图编译相关参数（`jit_level`、`exc_mode`、内存参数、精度模式）必须在建网/初始化之前设置（编译等级也可在函数级用 `ms.jit(jit_level=...)` 指定）。
 
 ## 5. 常见安装与环境报错
 
@@ -119,7 +119,7 @@ import mindspore as ms
 from mindspore import nn, ops
 
 ms.set_device("Ascend", 0)
-ms.set_context(mode=ms.GRAPH_MODE)
+ms.set_context(mode=ms.GRAPH_MODE)   # 仅 mode 走 set_context，其余见第 4 节对照表
 
 
 class TinyNet(nn.Cell):

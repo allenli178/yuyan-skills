@@ -172,13 +172,14 @@ MindSpore 官网文档路径形如 `https://www.mindspore.cn/docs/zh-CN/<版本>
 | 35 | CPU/GPU 后端 Dump 的 JSON 字段差异（是否支持 `op_debug_mode`/`statistic_category`）与 `sample_mode` 支持范围 | `skills/performance-tuning/references/accuracy-debugging.md` | 中：非昇腾环境按本文配置会失效 | 查 `debug/dump` 教程 CPU/GPU 小节 |
 | 36 | `pipeline_result_broadcast`、`auto_pipeline` 等参数的确切语义与生效条件 | `skills/performance-tuning/references/distributed-training.md` | 中：自动流水线切分是否可用 | 查 `set_auto_parallel_context` 与 `AutoParallel` API 页 |
 | 37 | `mint.optim.AdamW` 等优化器的参数名（`lr`/`weight_decay`/`betas`）与是否存在对应 lr scheduler | `skills/torch-migration/SKILL.md` | 中：mint 训练闭环能否直接照抄 | 查 `mindspore.mint.optim` API 页 |
+| 38 | `ascend_config.precision_mode` 的默认值：`set_context` API 页写 `force_fp16`，与"新入口默认 `must_keep_origin_dtype`"的说法冲突，需确认新旧入口各自默认值 | `SKILL.md` | 中：混合精度默认精度是否被隐式改变 | 查 `mindspore.device_context.ascend.op_precision.precision_mode` API 页并实测 |
 
 ### 3.2 B 类：需环境实测（12 条）
 
 | # | 条目 | 出现位置 | 影响面 | 清理节奏 / 验证途径 |
 |---|---|---|---|---|
 | 2 | `MS_ASCEND_CHECK_OVERFLOW_MODE` 的合法取值与是否仍生效——2.11 的环境变量清单未收录该变量 | `references/environment-and-versions.md`、`skills/performance-tuning/references/graph-and-mixed-precision.md` | 中：溢出定位手段 | 昇腾精度调优文档 + 设 `INFNAN_MODE` 跑一次故意溢出用例；无效则改用 loss scale 检测 |
-| 3 | `jit_level=O1` 对动态 shape 的支持边界（是否要求 batch 维固定）；`jit(dynamic=1)` 与 `exc_mode` 的组合限制 | `references/graph-mode-constraints.md`、`references/dynamic-shape.md` | **高**：动态 shape 训练是否可行 | 2.11 环境跑可变 batch 用例，分别试 `O0/O1` × `dynamic=0/1`；优先做 |
+| 3 | `jit_level=O1` 对动态 shape 的支持边界（是否要求 batch 维固定）；`jit(dynamic=1)` 与 `exc_mode` 的组合限制；`JitConfig(exc_mode="sink")` 的应用方式（`ms.jit` 关键字参数中没有 `exc_mode`） | `references/graph-mode-constraints.md`、`references/dynamic-shape.md`、`skills/performance-tuning/references/graph-and-mixed-precision.md` | **高**：动态 shape 训练与整图下沉是否可行 | 2.11 环境跑可变 batch 用例，分别试 `O0/O1` × `dynamic=0/1`；再验证 `JitConfig` 下沉的传参方式；优先做 |
 | 5 | 2.11 中 `func_type="hybrid"/"tbe"/"akg"/"aicpu"/"julia"` 是否完全不可用（API 页只列 `aot`/`pyfunc`，但旧教程仍在流转） | `skills/custom-operator/SKILL.md`、`skills/custom-operator/references/ops-custom-and-debug.md` | **高**：旧算子工程能否迁移 | 2.11 环境构造 `ops.Custom(func_type="tbe")` 看是否抛 `ValueError`；优先做 |
 | 7 | `Model.train(dataset_sink_mode=True)` 与动态 shape / 可变 batch 的组合限制 | `skills/performance-tuning/references/profiling-and-memory.md`、`references/dynamic-shape.md` | **高**：下沉能否与变长数据共存 | 2.11 环境用 `drop_remainder=False` + sink 跑 2 个 epoch；优先做 |
 | 8 | `ms.export` 的 `file_format="ONNX"` 在 2.11 的算子/后端覆盖范围 | `skills/model-development/references/inference-and-export.md` | 中：跨框架交付 | 用 ResNet/Transformer 各导一次，记录失败算子 |

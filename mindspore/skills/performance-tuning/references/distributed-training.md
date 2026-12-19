@@ -28,6 +28,7 @@ from mindspore import nn
 from mindspore.communication import init, get_rank, get_group_size
 
 ms.set_device("Ascend", 0)                       # 应在 init() 之前
+# 执行模式仍用 set_context；其余参数的新旧入口见 references/environment-and-versions.md 第 4 节
 ms.set_context(mode=ms.GRAPH_MODE)
 ms.set_auto_parallel_context(parallel_mode=ms.ParallelMode.DATA_PARALLEL,
                              gradients_mean=True)

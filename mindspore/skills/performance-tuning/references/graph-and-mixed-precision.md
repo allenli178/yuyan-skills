@@ -6,8 +6,14 @@
 import mindspore as ms
 
 ms.set_device("Ascend", 0)                        # 2.11：设备 + 卡号
-ms.set_context(mode=ms.GRAPH_MODE,
-               jit_config={"jit_level": "O1"})
+# 执行模式仍用 set_context；其余参数的新旧入口见 references/environment-and-versions.md 第 4 节
+ms.set_context(mode=ms.GRAPH_MODE)
+
+
+# 编译等级在函数级指定（替代全局 jit_config；net 为已定义网络）
+@ms.jit(jit_level="O1")
+def step(x):
+    return net(x)
 ```
 
 | `jit_level` | 含义 | 适用 |
@@ -15,14 +21,19 @@ ms.set_context(mode=ms.GRAPH_MODE,
 | `O0` | 关闭非必要优化，逐算子执行 | 调试、自定义算子、动态 shape 保底 |
 | `O1` | 使能常用优化与自动算子融合，仍逐算子执行 | 通用训练起点 |
 
-> **2.11 结论**：`jit_level` 只接受 `O0`/`O1`，整图下沉改用 `exc_mode`。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
+> **2.11 结论**：`jit_level` 只接受 `O0`/`O1`，整图下沉改用 `JitConfig(exc_mode="sink")`（`ms.jit` 关键字参数中没有 `exc_mode`）。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
+
+整图下沉需要 `JitConfig(exc_mode="sink")`（`ms.jit` 的关键字参数里没有 `exc_mode`）：
 
 ```python
-ms.set_context(mode=ms.GRAPH_MODE,
-               jit_config={"jit_level": "O1", "exc_mode": "sink"})
+from mindspore import JitConfig
+
+jit_cfg = JitConfig(jit_level="O1", exc_mode="sink")
 ```
 
 `exc_mode` 取值：`auto`（框架自选）/`sink`（整图下发，仅昇腾）/`no_sink`（逐算子异步下发）。
+
+> ⚠️ 待核实：2.11 的 `ms.jit` 关键字参数中没有 `exc_mode`，`JitConfig(exc_mode="sink")` 应如何应用到网络/函数（doc-sources #3）。
 
 要点：
 
@@ -120,7 +131,7 @@ train_net = ms.amp.build_train_network(net, optimizer, loss_fn,
 
 > **2.11 结论**：`amp_level`/`level` 新增实验性 `"auto"`：输出可能是低精度（loss 前需手动 `astype(mstype.float32)`）、Cell 的 `to_float` 优先、仍需避免重复转换。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
-工程建议：**从 `O2` 开始**（BN 保持 fp32，数值更稳），不达标再考虑 `O3` 或 `auto`；`O1` 用于只想加速部分算子的保守场景。
+工程建议：**从 `amp_level="O2"` 开始**（BN 保持 fp32，数值更稳），不达标再考虑 `O3` 或 `auto`；`O1` 用于只想加速部分算子的保守场景。
 
 ### 5.3 关键禁忌
 
@@ -197,8 +208,8 @@ np.testing.assert_allclose(fp16_out, fp32_out, rtol=1e-2, atol=1e-3)
 |---|---|---|
 | 开了 AMP 反而更慢 | 重复转换 / 小算子频繁 cast / 带宽瓶颈 | 检查 `amp_level` 是否 O0、合并小算子 |
 | loss 变 NaN | 溢出、scale 过大、fp16 累加 | 用 overflow 标志定位、改动态 scale、关键处 fp32 |
-| 精度掉点明显 | `O3` 过于激进、BN/LN 被转 fp16 | 改 `O2`，确认黑名单生效 |
-| `jit_level="O2"` 直接报错 | 2.11 已不支持 O2 | 改 `O1`；需要下沉时用 `jit_config={"exc_mode": "sink"}` |
+| 精度掉点明显 | `O3` 过于激进、BN/LN 被转 fp16 | 改 `amp_level="O2"`，确认黑名单生效 |
+| `jit_level="O2"` 直接报错 | 2.11 已不支持编译等级 O2 | 改 `O1`；需要下沉时用 `JitConfig(exc_mode="sink")` |
 | 图算融合后结果错误 | 融合 pass 与特定算子冲突 | `MS_DEV_GRAPH_KERNEL_FLAGS` 降 `opt_level` 或 `--disable_cluster_ops` 复测 |
 | 启动极慢 | 每次重新编译 | `MS_COMPILER_CACHE_ENABLE=1` + `MS_COMPILER_CACHE_PATH` |
 | `auto` 等级下 loss 报 dtype 不一致 | `auto` 网络输出为低精度 | 输出显式 `astype(mstype.float32)` |

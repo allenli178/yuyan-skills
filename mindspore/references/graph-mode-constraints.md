@@ -61,18 +61,23 @@ y = ops.cond(cond, lambda: x, lambda: -x)
 
 ## 4. 动态 shape 与编译等级
 
-> **2.11 结论**：`jit_level` 只接受 `O0`/`O1`，整图下沉改用 `exc_mode="sink"`。其余差异见 [主 SKILL §2.1 版本差异总表](../SKILL.md#ver-diff)。
+> **2.11 结论**：`jit_level` 只接受 `O0`/`O1`，整图下沉改用 `JitConfig(exc_mode="sink")`。其余差异见 [主 SKILL §2.1 版本差异总表](../SKILL.md#ver-diff)。
 
 ```python
 import mindspore as ms
 
-# 常用优化 + 逐算子执行
-ms.set_context(mode=ms.GRAPH_MODE, jit_config={"jit_level": "O1"})
+ms.set_device("Ascend", 0)
+# 执行模式仍用 set_context；其余参数的新旧入口见 environment-and-versions.md 第 4 节
+ms.set_context(mode=ms.GRAPH_MODE)
 
-# 需要整图下沉（原 O2 语义）
-ms.set_context(mode=ms.GRAPH_MODE,
-               jit_config={"jit_level": "O1", "exc_mode": "sink"})
+
+# 常用优化 + 逐算子执行（函数级写法，net 为已定义网络）
+@ms.jit(jit_level="O1")
+def step(x):
+    return net(x)
 ```
+
+- 整图下沉（2.11 之前的 `O2` 语义）不再由 `jit_level` 表达，官方改为 `JitConfig(exc_mode="sink")`；`ms.jit` 的关键字参数只有 `capture_mode`/`jit_level`/`dynamic`/`fullgraph`/`backend` 与 `disable_format_transform`/`exec_order`/`infer_boost`/`auto_offload` 等 options，**没有** `exc_mode`。
 
 `JitConfig` 的 `exc_mode` 取值：`auto`（框架自选）、`sink`（整图下发，仅昇腾支持）、`no_sink`（逐算子异步下发）。
 

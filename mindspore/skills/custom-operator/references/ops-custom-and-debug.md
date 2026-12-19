@@ -144,7 +144,7 @@ export MS_DEV_SAVE_GRAPHS_PATH=./ir
 | `AppendIrDefs ... ir_def.inputs[0] is [z, 0], ir_inputs_in_node[0] is [output, 0]` → `recover ir outputs failed` | `reg_info` 的 output 名（`output`）与原型（`z`）不一致 | 把 `reg_info` 的 input/output 名改成与原型逐字一致 |
 | `EZ3003 ... No supported Ops kernel and engine are found for [aclnnAddCustom]` | 算子未安装/不在 `ASCEND_CUSTOM_OPP_PATH`，或 SoC 不匹配 | 安装 `.run` 包、设置环境变量、核对 `AddConfig` SoC |
 | 算子执行结果尾部错误 | tiling 未处理尾块 / 非对齐 | 用能被整除的 shape 验证，再补尾块逻辑（`DataCopyPad`） |
-| 图模式下偶发 IR/编译错误 | 编译优化与自定义算子冲突 | `jit_config={"jit_level": "O0"}`（2.11 无 `O2`） |
+| 图模式下偶发 IR/编译错误 | 编译优化与自定义算子冲突 | 用 `ms.jit(jit_level="O0")`（`jit_level` 无 `"O2"`） |
 | 精度偏差大 | fp16 累加、tile 边界、padding | 改 fp32 累加、小 shape 对齐排查 |
 
 ### 5.4 最小复现原则

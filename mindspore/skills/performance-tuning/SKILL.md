@@ -59,14 +59,14 @@ author: YuYan
 | 设备利用率低、step time 抖动大 | 数据侧 | 提高 `num_parallel_workers`、预取、简化 Python 预处理 |
 | 单个算子耗时占比高 | 计算侧 | 换等价高效算子、混合精度、图算融合 |
 | 多卡时 step time 随卡数线性不降 | 通信侧 | 梯度融合、优化器并行、检查 HCCL 配置 |
-| 每个 step 都有编译/重编译 | 编译侧 | 固定 shape、`drop_remainder`、环境变量 `MS_COMPILER_CACHE_ENABLE` |
+| 每个 step 都有编译/重编译 | 编译侧 | 固定 shape、`drop_remainder`、环境变量 `MS_COMPILER_CACHE_ENABLE=1` + `MS_COMPILER_CACHE_PATH` |
 | PyNative 下测的性能 | 测量方式错误 | 切 `GRAPH_MODE` 重新测 |
 
 ## 5. 四层调优手段
 
 | 层次 | 手段 | 入口 |
 |---|---|---|
-| 编译层 | 图模式、`jit_level`（O0/O1）、`exc_mode` 图下沉、图算融合、编译缓存 | `ms.jit(...)`、`ms.set_context(jit_config=...)`、`MS_DEV_GRAPH_KERNEL_FLAGS`、`MS_COMPILER_CACHE_ENABLE` |
+| 编译层 | 图模式、`jit_level`（O0/O1）、`exc_mode` 图下沉、图算融合、编译缓存 | `ms.jit(...)`、`MS_DEV_GRAPH_KERNEL_FLAGS`、`MS_COMPILER_CACHE_ENABLE` + `MS_COMPILER_CACHE_PATH` |
 | 精度层 | 自动混合精度、loss scale、精度模式 | `ms.amp.auto_mixed_precision`、`ms.amp.build_train_network`、`ms.device_context.ascend.op_precision.precision_mode` |
 | 并行层 | 数据并行、半自动/自动并行、优化器并行、通信融合 | `ms.set_auto_parallel_context(...)` 或 `AutoParallel` |
 | 内存与 IO 层 | 内存池与优化级别、offload、重计算、数据管道并行度 | `ms.runtime.set_memory(...)`、`ms.recompute` / `Cell.recompute()`、dataset 参数 |
@@ -86,7 +86,7 @@ author: YuYan
 | 单卡慢、算子耗时长 | 确认 `GRAPH_MODE` → 提到 `jit_level="O1"` → 开 AMP → 图算融合 |
 | 数据加载成为瓶颈 | `num_parallel_workers` 上调、`python_multiprocessing=True`、预取、把增强换成内置 transform |
 | OOM | 降 batch + 梯度累积、`ms.runtime.set_memory(optimize_level="O1")`、`ms.recompute`/`Cell.recompute()`、优化器并行 |
-| 混合精度 NaN/Inf | 检查 loss scale、提高 loss scale 初始值、BN 保持 fp32（`O2`）、用 [accuracy-debugging.md](./references/accuracy-debugging.md) 定位溢出算子 |
+| 混合精度 NaN/Inf | 检查 loss scale、提高 loss scale 初始值、BN 保持 fp32（`amp_level="O2"`）、用 [accuracy-debugging.md](./references/accuracy-debugging.md) 定位溢出算子 |
 | 8 卡不加速 | 确认 `gradients_mean=True`、梯度融合 `comm_fusion`、数据分片正确、通信与计算重叠 |
 | step time 呈阶梯状跳变 | 动态 shape 触发重编译：固定 shape、`drop_remainder=True`、必要时 `jit(dynamic=1)` |
 
@@ -112,7 +112,7 @@ author: YuYan
 ## 分析与改动
 | 改动 | 前后 step time | 收益 | 代价/风险 |
 |---|---|---|---|
-| 开 AMP(O2) | 100 → 62 ms | 1.6x | 需关注溢出 |
+| 开 AMP(amp_level="O2") | 100 → 62 ms | 1.6x | 需关注溢出 |
 
 ## 精度回归
 [改动前后 loss/指标对比，结论]
