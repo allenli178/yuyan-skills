@@ -1,7 +1,7 @@
 ---
 name: mindspore-data-processing
 description: MindSpore 2.11.0 数据处理子技能。覆盖数据集加载（内置数据集、MindRecord/TFRecord/CSV 标准格式、GeneratorDataset 自定义）、常见 vision/text/audio 变换与自定义 map、采样器（Random/WeightedRandom/SubsetRandom/PK/Distributed）、batch 与 pipeline 组装、分布式数据分片、单节点数据缓存与数据侧性能调优。当用户要搭数据管道、写自定义 Dataset、做变长序列分桶、多卡分片，或数据加载成为训练瓶颈时使用。
-version: 1.1.0
+version: 1.2.0
 author: YuYan
 license: MIT (完整条款见仓库根 LICENSE.md)
 ---

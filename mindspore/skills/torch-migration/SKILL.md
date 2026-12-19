@@ -1,7 +1,7 @@
 ---
 name: mindspore-torch-migration
 description: PyTorch → MindSpore 2.11.0 框架迁移子技能。用于把 torch 模型与训练脚本改写为 MindSpore 写法：优先 mindspore.mint，其次 nn.Module→nn.Cell、forward→construct、backward→value_and_grad、DataLoader→mindspore.dataset、DDP→数据并行、AMP→amp 接口，并完成权重转换与数值对齐。当用户提出 torch 代码迁移、API 对照、权重转换或迁移后精度不一致时使用。
-version: 1.1.0
+version: 1.2.0
 author: YuYan
 license: MIT (完整条款见仓库根 LICENSE.md)
 ---

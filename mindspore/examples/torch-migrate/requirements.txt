@@ -1,0 +1,7 @@
+# 迁移示例的依赖（torch 为可选项：装了才会额外做 PyTorch 对拍）
+mindspore==2.11.0
+
+numpy>=1.24
+
+# 可选：与 torch 对拍时安装，未安装脚本会自动跳过该段
+# torch

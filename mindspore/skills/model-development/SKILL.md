@@ -1,7 +1,7 @@
 ---
 name: mindspore-model-development
 description: MindSpore 2.11.0 模型开发与训练子技能。用于编写 nn.Cell 网络、value_and_grad/Model 训练闭环（含 Model.fit）、评估与推理、ckpt 保存加载以及 MINDIR/Lite 导出。当用户要在 MindSpore 中定义网络、写训练脚本、断点续训或做推理导出时使用。
-version: 1.1.0
+version: 1.2.0
 author: YuYan
 license: MIT (完整条款见仓库根 LICENSE.md)
 ---

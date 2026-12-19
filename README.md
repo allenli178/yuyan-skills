@@ -74,8 +74,12 @@ MindSpore（昇思）开发技能集合，涵盖模型开发与训练、数据�
 
 - **SKILL.md**: 技能说明文档（总入口与子技能路由）
 
-- **examples/**: 可运行示例
-  - `quickstart-train/`: 最小训练工程（`dataset.py` + `train.py` + `requirements.txt`），合成数据、自动降级 CPU，一行命令验证环境与写法
+- **examples/**: 可运行示例（每个子目录自带 `requirements.txt` 与一行运行命令，合成数据、CPU 可跑）
+  - `quickstart-train/`: 最小训练工程（`dataset.py` + `train.py`），自动降级 CPU，验证环境与 2.11 写法
+  - `data-pipeline/`: 数据加载、变换、采样器、分片覆盖校验、batch 与吞吐测量（`pipeline.py`）
+  - `custom-ops/`: `ops.Custom(pyfunc)` 前向与梯度校验，`--mode aot` 打印 Ascend C 完整步骤（`custom_op_demo.py`）
+  - `torch-migrate/`: 结构/逐层/单步 loss/权重回灌四段对齐，`torch` 可选对拍（`migrate_linear.py`）
+  - `perf-tuning/`: 基线 step time 与吞吐、`jit_level=O0/O1` 对比、AMP/Profiler/多卡命令开关（`bench.py`）
 
 - **版本基线**: MindSpore 2.11.0（CANN 9.0.x/9.1.x/9.2.x，Python 3.10-3.12）
 

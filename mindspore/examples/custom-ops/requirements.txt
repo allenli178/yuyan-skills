@@ -1,0 +1,4 @@
+# 自定义算子示例的依赖（pyfunc 路线只需 CPU 版 MindSpore）
+mindspore==2.11.0
+
+numpy>=1.24

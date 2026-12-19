@@ -7,6 +7,32 @@
 - 待核实项用 doc-sources 的编号引用（`#n`），便于回溯；已解决的条目要写明结论并同步移到 [doc-sources.md](./references/doc-sources.md) 第 2 节。
 - 每条变更尽量给出"改了什么 + 为什么 + 涉及文件"，不接受只写"优化文档"。
 
+## 1.2.0 — 2026-12-19（对齐 MindSpore 2.11.0，示例补齐）
+
+### 适配
+
+- 无 API 变化：本版只补示例与入口，技能包与 MindSpore 2.11.0 的对应关系不变。
+
+### 新增
+
+- `examples/data-pipeline/`：最小数据管道示例（`pipeline.py` + `requirements.txt`）。覆盖 `GeneratorDataset` → `map` 变换 → Random/Weighted/Subset 采样器 → `num_shards` 分片覆盖校验 → `batch` → 吞吐测量；数据源多返回 `index` 列，用于断言「各分片并集 = 全集且无重复」，无需真多卡。
+- `examples/custom-ops/`：最小自定义算子示例（`custom_op_demo.py` + `requirements.txt`）。默认 `ops.Custom(func_type="pyfunc")` 在 CPU 上验证前向与 `bprop` 梯度；`--mode aot` 只打印 Ascend C 路线步骤（算子原型 JSON、`msopgen gen`、`build.sh`/`.run`、`ASCEND_CUSTOM_OPP_PATH`、`ops.Custom(func_type="aot")` + `jit_level="O0"`），无昇腾环境不报错。
+- `examples/torch-migrate/`：最小迁移验收示例（`migrate_linear.py` + `requirements.txt`）。结构映射（`Linear→Dense`、torch 序号键名 → 参数名）、逐层 logits 与单步 loss 对齐（numpy 参照兜底，装了 torch 再对拍）、state_dict → ckpt → `load_param_into_net` 无残留校验，末尾打印语义差异清单。
+- `examples/perf-tuning/`：最小性能基准（`bench.py` + `requirements.txt`）。warmup 后统计 step time 与吞吐、`jit_level=O0/O1` 单变量对比；`--amp`/`--profile`/`--multi-card` 为能力探测开关，不支持时只打印该做什么。
+
+### 修改
+
+- `examples/README.md`：索引扩到 5 个示例（覆盖内容、运行命令、CPU/昇腾需求），补各示例的参数用法、设备降级规则与常见问题。
+- 主 SKILL §5 共享参考表：把示例入口从 1 行扩为「总索引 + 4 个子技能示例」共 6 行，按子技能标注用途。
+- 仓库根 README 的 mindspore 小节：`examples/` 条目展开为 5 个示例的一句话说明。
+- 6 个 SKILL.md 的 `version` 统一升到 **1.2.0**，与本条记录对齐。
+
+### 待核实
+
+- 本轮未新增待核实项；doc-sources 第 3 节仍为 39 条，按 A/B/C 三类节奏推进。
+
+---
+
 ## 1.1.0 — 2026-12-19（对齐 MindSpore 2.11.0）
 
 ### 适配

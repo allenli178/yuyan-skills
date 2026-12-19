@@ -1,7 +1,7 @@
 ---
 name: mindspore-performance-tuning
 description: MindSpore 2.11.0 性能调优与分布式训练子技能。覆盖图模式与 jit_level（O0/O1）、exc_mode 图下沉、图算融合、自动混合精度与 loss scale、Profiler 采集分析、内存与数据管道优化，以及数据并行/半自动并行/自动并行、AutoParallel、msrun 与 mpirun 多卡启动。当用户反馈训练慢、吞吐低、显存不足、多卡跑不通或需要选择并行策略时使用。
-version: 1.1.0
+version: 1.2.0
 author: YuYan
 license: MIT (完整条款见仓库根 LICENSE.md)
 ---
