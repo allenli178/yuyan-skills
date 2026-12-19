@@ -15,7 +15,7 @@ ms.set_context(mode=ms.GRAPH_MODE,
 | `O0` | 关闭非必要优化，逐算子执行 | 调试、自定义算子、动态 shape 保底 |
 | `O1` | 使能常用优化与自动算子融合，仍逐算子执行 | 通用训练起点 |
 
-> **2.11 变化**：`jit_level="O2"`（图下沉）**自 2.9.0 起弃用**，2.11 的 `jit_level` 只接受 `O0`/`O1`。需要原来的"整图下沉"效果时，用 `JitConfig` 的 `exc_mode`：
+> **2.11 结论**：`jit_level` 只接受 `O0`/`O1`，整图下沉改用 `exc_mode`。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 ```python
 ms.set_context(mode=ms.GRAPH_MODE,
@@ -33,7 +33,7 @@ ms.set_context(mode=ms.GRAPH_MODE,
 
 ## 2. 图算融合
 
-> **2.11 变化**：`ms.set_context(enable_graph_kernel=True)` 已**不在** 2.11 的 `set_context` 参数表中；融合策略改由环境变量 `MS_DEV_GRAPH_KERNEL_FLAGS` 控制。
+> **2.11 结论**：`set_context(enable_graph_kernel=True)` 已不在参数表中，融合策略用环境变量 `MS_DEV_GRAPH_KERNEL_FLAGS`。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 ```bash
 # 设置融合策略（默认 opt_level=2）
@@ -61,7 +61,7 @@ export MS_COMPILER_CACHE_PATH=./compile_cache
 - 仅当网络脚本未变化时有效；脚本改动检测不完整，改动后建议清缓存。
 - 缓存目录会按 `rank_${rank_id}` 分目录。
 
-> **2.11 变化**：`set_context(enable_compile_cache=True, compile_cache_path=...)` 仍可用，但官方建议改用上面两个环境变量。
+> **2.11 结论**：编译缓存用环境变量 `MS_COMPILER_CACHE_ENABLE`/`MS_COMPILER_CACHE_PATH`。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 ## 4. 昇腾精度模式（整网粒度）
 
@@ -80,7 +80,7 @@ ms.device_context.ascend.op_precision.precision_mode("allow_mix_precision")
 | `force_fp32` | 矩阵算子输入 fp16 时强制 fp32 输出 |
 | `allow_fp32_to_bf16` / `allow_mix_precision_fp16` / `allow_mix_precision_bf16` | bf16 / fp16 变体 |
 
-> **2.11 变化**：`set_context(ascend_config={"precision_mode": ...})` 已标注弃用，改用 `ms.device_context.ascend.op_precision.precision_mode(...)`；框架默认值在 2.11 文档中为 **`must_keep_origin_dtype`**（旧文档常写 `force_fp16`），排查"为什么没有自动降精度"时先确认这一项。
+> **2.11 结论**：`precision_mode` 入口改为 `ms.device_context.ascend.op_precision.precision_mode(...)`，框架默认值由 `force_fp16` 变为 `must_keep_origin_dtype`（排查"为什么没有自动降精度"先确认这一项）。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 先确认 `precision_mode` 与框架侧 AMP 的关系：**二者是不同层次的开关**，不要同时开启后归因不清。
 
@@ -118,7 +118,7 @@ train_net = ms.amp.build_train_network(net, optimizer, loss_fn,
 - `auto_blacklist`：`Pow`、`Exp`、`Log`、`Log2/Log10/Log1p`、`Reciprocal`、`Rsqrt`、`Tan`、`Softplus`、`LayerNorm`、`BatchNorm`、`GroupNorm`、`KLDivLoss`、`Softmax`、`LogSoftmax`、`CumSum/CumProd`、`Norm`、`NLLLoss` 等。
 - `promote_list`：`Addcdiv`、`Addcmul`、`Cross`、`Dot`、`GridSampler2D/3D`、`BiasAdd`、`AddN`、`Concat`。
 
-> **2.11 变化**：`amp_level` / `level` 新增 `"auto"`（实验性 API）。使用注意：① 网络输出可能是低精度类型，loss 计算前可能需要手动 `astype(mstype.float32)`；② Cell 上配置的 `to_float` 优先级高于 `auto`；③ 仍需遵守"不要重复转换"的约束。
+> **2.11 结论**：`amp_level`/`level` 新增实验性 `"auto"`：输出可能是低精度（loss 前需手动 `astype(mstype.float32)`）、Cell 的 `to_float` 优先、仍需避免重复转换。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 工程建议：**从 `O2` 开始**（BN 保持 fp32，数值更稳），不达标再考虑 `O3` 或 `auto`；`O1` 用于只想加速部分算子的保守场景。
 

@@ -14,7 +14,7 @@ MindSpore 有两种执行模式，写法约束不同。绝大多数"在 PyTorch 
 
 `nn.Cell.construct` 与 `@ms.jit` 修饰的函数 **在两种模式下都会被编译成图**，因此下面的约束对两者都成立。
 
-> **2.11 变化**：设备设置与执行模式设置已拆分——设备用 `ms.set_device("Ascend", 0)`，模式仍用 `ms.set_context(mode=ms.GRAPH_MODE)`；`set_context` 其余参数逐步由 `ms.jit` / `ms.runtime.*` / `ms.device_context.*` 接管。
+> **2.11 结论**：设备用 `ms.set_device("Ascend", 0)`，执行模式仍用 `ms.set_context(mode=ms.GRAPH_MODE)`。其余差异见 [主 SKILL §2.1 版本差异总表](../SKILL.md#ver-diff)。
 
 ## 2. `construct` 内的写法规范
 
@@ -61,7 +61,7 @@ y = ops.cond(cond, lambda: x, lambda: -x)
 
 ## 4. 动态 shape 与编译等级
 
-> **2.11 变化**：`jit_level="O2"`（图下沉）**已弃用**（自 2.9.0 起），2.11 的 `jit_level` 只接受 `O0`/`O1`。需要"整图下沉"时改用 `exc_mode`：
+> **2.11 结论**：`jit_level` 只接受 `O0`/`O1`，整图下沉改用 `exc_mode="sink"`。其余差异见 [主 SKILL §2.1 版本差异总表](../SKILL.md#ver-diff)。
 
 ```python
 import mindspore as ms

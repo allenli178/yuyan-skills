@@ -20,7 +20,7 @@ mindspore.ops.Custom(func, out_shape=None, out_dtype=None, func_type="pyfunc", b
 - `aot`：`["GPU", "CPU", "Ascend"]`
 - `pyfunc`：CPU
 
-> **2.11 变化**：参数顺序与默认值都变了——旧版是 `Custom(func, bprop, out_dtype, func_type="hybrid", out_shape, reg_info)`，新版是 `Custom(func, out_shape, out_dtype, func_type="pyfunc", bprop, reg_info)`。**一律用关键字传参**，避免位置参数错位；旧版支持的 `hybrid`/`akg`/`tbe`/`aicpu`/`julia` 已不在支持列表。
+> **2.11 结论**：签名改为 `Custom(func, out_shape, out_dtype, func_type="pyfunc", bprop, reg_info)`，**一律用关键字传参**。新旧签名对照见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 > ⚠️ 待核实：2.11 的 Ascend C AOT 教程示例仍写成 `Custom(func, bprop=None, out_dtype=None, func_type="aot", out_shape=None, reg_info=None)`，与 API 页签名顺序不一致（推测为教程滞后）。以 API 页为准，并用关键字传参。
 
@@ -74,7 +74,7 @@ custom_cast = ops.Custom(func="aclnnCast", out_shape=lambda x, dst_type: x,
 
 完整昇腾调用样例见 [ascendc-workflow.md](./ascendc-workflow.md)。
 
-> **2.11 变化**：2.4 及更早的 `func_type="hybrid"`（Hybrid DSL，`@kernel` + `output_tensor` 写法）已不在 2.11 支持列表。若手上是 Hybrid DSL 代码，迁移方向是改用 `ops.Custom(func_type="aot")`（Ascend C）或在动态图下改用 `ops.CustomOpBuilder`。
+> **2.11 结论**：Hybrid DSL（`@kernel` + `output_tensor`）已不在支持列表，迁移方向是 `func_type="aot"`（Ascend C）或动态图下的 `ops.CustomOpBuilder`。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 ## 3. `CustomRegOp` 注册信息
 
@@ -134,7 +134,7 @@ export MS_DEV_SAVE_GRAPHS=2             # 存图，查算子名/属性/形状
 export MS_DEV_SAVE_GRAPHS_PATH=./ir
 ```
 
-> **2.11 变化**：`set_context(save_graphs=2, save_graphs_path="./ir")` 仍可用，但文档建议改用上面两个环境变量。
+> **2.11 结论**：存图建议用环境变量 `MS_DEV_SAVE_GRAPHS`/`MS_DEV_SAVE_GRAPHS_PATH`（`set_context` 写法仍可用但已弃用）。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 ### 5.3 错误信息对照
 

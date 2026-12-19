@@ -2,7 +2,7 @@
 
 > 所属子技能：[data-processing](../SKILL.md)。本文管"加载 → 变换 → batch → 迭代器"；采样器见 [sampler-and-batching.md](./sampler-and-batching.md)，多卡与缓存见 [distributed-and-cache.md](./distributed-and-cache.md)。
 
-> **2.11 说明**：`mindspore.dataset` 的常用接口（`*Dataset`、`GeneratorDataset`、`map`、`batch`、`create_*_iterator`）在 2.11 未见破坏性变更，本文写法可直接用于 2.11.0。与旧版相关的变化集中在运行上下文：设备由 `ms.set_device("Ascend", 0)` 设置，而不是 `set_context(device_target=...)`。
+> **2.11 结论**：`mindspore.dataset` 常用接口在 2.11 未见破坏性变更，本文写法可直接用；设备用 `ms.set_device()` 设置。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 ## 1. 加载方式
 
@@ -117,6 +117,8 @@ dataset = dataset.batch(32, drop_remainder=True)
 | 可随机访问对象 | `__getitem__` + `__len__` | 上面的 `MyDataset` |
 | 可迭代对象 | `__iter__` | 自定义迭代器类 |
 | 生成器函数 | `yield` 逐条产出 | `def gen(): yield (np.array([i]),)` |
+
+> ⚠️ 待核实：`max_rowsize` 的单位与默认值（2.11 教程未给出，按 API 页确认，见 doc-sources #31）。
 
 要点：
 

@@ -58,7 +58,7 @@ author: YuYan
 | 设备利用率低、step time 抖动大 | 数据侧 | 提高 `num_parallel_workers`、预取、简化 Python 预处理 |
 | 单个算子耗时占比高 | 计算侧 | 换等价高效算子、混合精度、图算融合 |
 | 多卡时 step time 随卡数线性不降 | 通信侧 | 梯度融合、优化器并行、检查 HCCL 配置 |
-| 每个 step 都有编译/重编译 | 编译侧 | 固定 shape、`drop_remainder`、`enable_compile_cache` |
+| 每个 step 都有编译/重编译 | 编译侧 | 固定 shape、`drop_remainder`、环境变量 `MS_COMPILER_CACHE_ENABLE` |
 | PyNative 下测的性能 | 测量方式错误 | 切 `GRAPH_MODE` 重新测 |
 
 ## 5. 四层调优手段
@@ -70,7 +70,7 @@ author: YuYan
 | 并行层 | 数据并行、半自动/自动并行、优化器并行、通信融合 | `ms.set_auto_parallel_context(...)` 或 `AutoParallel` |
 | 内存与 IO 层 | 内存池与优化级别、offload、重计算、数据管道并行度 | `ms.runtime.set_memory(...)`、`ms.recompute` / `Cell.recompute()`、dataset 参数 |
 
-> **2.11 变化**：`jit_level` 只剩 `O0`/`O1`（`O2` 自 2.9.0 弃用），图下沉改用 `JitConfig(exc_mode="sink")`；`set_context(enable_graph_kernel=True)` 已不在 `set_context` 参数表中，融合策略改用环境变量 `MS_DEV_GRAPH_KERNEL_FLAGS`；`set_auto_parallel_context` 已标注弃用，替代为 `AutoParallel`。
+> **2.11 结论**：`jit_level` 只剩 `O0`/`O1`（下沉用 `JitConfig(exc_mode="sink")`），图算融合改由 `MS_DEV_GRAPH_KERNEL_FLAGS` 控制，并行配置优先 `AutoParallel`。差异全量见 [主 SKILL §2.1 版本差异总表](../../SKILL.md#ver-diff)。
 
 各项细节：
 

@@ -1,6 +1,6 @@
 # Ascend C 算子工程：结构、代码与编译部署（MindSpore 2.11.0）
 
-> **2.11 变化**：教程位置改为 `tutorials/zh-CN/r2.11.0/custom_program/operation/op_custom_ascendc.html`；Ascend C 算子通过 `ops.Custom(func="算子名", func_type="aot")` 接入时**不再需要 `reg_info`**；动态图场景官方推荐 `ops.CustomOpBuilder`（见第 8 节），且动态图当前只支持输入输出为 Tensor 类型。用例目录改为 `atomgit.com/mindspore/mindspore/tree/v2.11.0/tests/st/custom/ops_custom/ascendc`。
+> **2.11 结论**：Ascend C 算子用 `ops.Custom(func="算子名", func_type="aot")` 接入，**无需 `reg_info`**；动态图推荐 `ops.CustomOpBuilder`（见第 8 节）且仅支持 Tensor 输入输出。教程与用例目录等差异见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)（本次核对：教程 `tutorials/zh-CN/r2.11.0/custom_program/operation/op_custom_ascendc.html`，用例 `atomgit.com/mindspore/mindspore/tree/v2.11.0/tests/st/custom/ops_custom/ascendc`）。
 
 ## 1. 工程目录
 

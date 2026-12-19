@@ -2,7 +2,7 @@
 
 ## 1. Profiler 使用
 
-> **2.11 变化**：`ms.Profiler` 已标注"即将弃用"，替代接口是 `mindspore.profiler.profile`；`analyse()` 换成 `mindspore.profiler.profiler.analyse()`；可视化工具由 MindInsight 改为 **MindStudio Insight**。
+> **2.11 结论**：用 `mindspore.profiler.profile` + `mindspore.profiler.profiler.analyse()`，可视化改用 MindStudio Insight。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 ### 1.1 全程采集（最简）
 
@@ -125,7 +125,7 @@ for _ in range(300):
 | 优化器并行 | `enable_parallel_optimizer=True` 或 `AutoParallel.hsdp(...)` | 通信增加，需多卡 |
 | 混合精度 | `amp_level="O2"` | 精度风险 |
 
-> **2.11 变化**：内存相关参数从 `set_context` 迁到 `ms.runtime.set_memory(init_size="2GB", increase_size="2GB", max_size="1024GB", optimize_level="O0", huge_page_reserve_size="0GB")`；`memory_optimize_level`/`max_device_memory`/`mempool_block_size` 仍可用但已弃用。
+> **2.11 结论**：内存参数用 `ms.runtime.set_memory(...)`，旧的 `memory_optimize_level`/`max_device_memory`/`mempool_block_size` 已弃用。完整参数与差异见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 重计算示例：
 

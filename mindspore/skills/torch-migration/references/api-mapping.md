@@ -2,7 +2,7 @@
 
 > 本表是迁移与日常开发的速查手册，按"用途分类"组织。**参数名、默认值、输入输出顺序都可能不同**，改代码时必须逐项核对，不能只看函数名。
 > 官方完整对照（含每个 API 的差异对比链接）：https://www.mindspore.cn/docs/zh-CN/r2.11.0/note/api_mapping/pytorch_api_mapping.html
-> **2.11 变化**：官方映射表已把大量条目改指向 `mindspore.mint.*`（PyTorch-like API，参数与 PyTorch 尽量一致）。迁移顺序建议：先查 `mindspore.mint`，对不上再回退本表的 `nn`/`ops` 写法。mint 说明见 https://www.mindspore.cn/docs/zh-CN/r2.11.0/features/mint.html
+> **2.11 结论**：官方映射表大量条目已指向 `mindspore.mint.*`，迁移顺序为先查 mint、对不上再回退本表的 `nn`/`ops`。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)；mint 说明见 https://www.mindspore.cn/docs/zh-CN/r2.11.0/features/mint.html
 
 ## 1. 通用差异参数（MindSpore 不提供）
 
@@ -32,7 +32,7 @@
 | `torch.manual_seed(1)` | `ms.set_seed(1)` |
 | `torch.cuda.synchronize()` | `ms.runtime.launch_blocking()`（调试用，非等价；旧写法 `set_context(pynative_synchronize=True)`） |
 
-> **2.11 变化**：`ms.set_context(device_target=..., device_id=...)` 已标注弃用，设备统一用 `ms.set_device()`；`set_context` 只保留 `mode` 等少量参数仍被推荐。
+> **2.11 结论**：设备统一用 `ms.set_device()`，`set_context` 只推荐保留 `mode` 等少量参数。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 ## 3. 张量创建
 
@@ -192,7 +192,7 @@
 | `Model(...)` 内建 AMP | `ms.Model(..., amp_level="O2")` |
 
 `amp_level` 取值：`O0` 不变、`O1` 仅白名单转低精度、`O2` 黑名单外全部转低精度（BN 保持 fp32）、`O3` 全部低精度。
-> **2.11 变化**：新增实验性 `auto` 等级（算子级 `auto_whitelist`/`auto_blacklist`/`promote_list`），网络输出可能是低精度类型，需要手动转换；`build_train_network` 的 `level` 同样支持 `auto`。
+> **2.11 结论**：新增实验性 `auto` 等级（算子级名单机制），网络输出可能是低精度类型、需手动转换。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 ## 14. 保存与加载
 

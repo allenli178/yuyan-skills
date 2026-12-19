@@ -154,9 +154,11 @@ dataset = ds.MnistDataset("./data/train", num_shards=rank_size, shard_id=rank_id
 
 ## 5. 版本与差异说明
 
-- `mindspore.dataset` 的常用接口（`*Dataset`、`GeneratorDataset`、`map`、`batch`、`create_*_iterator`）在 2.11.0 **未见破坏性变更**；与旧版教程的差异主要在运行上下文：设备由 `ms.set_device("Ascend", 0)` 设置，`set_context(device_target=...)` 已弃用。
-- 2.11 官方把数据处理明确分为 **Pipeline 模式**（并发流水线，训练用）与 **轻量化模式**（单个样本直接调用变换），后者适合推理/调试。
-- 数据侧性能优化章节以 `num_parallel_workers`、`python_multiprocessing`、`max_rowsize`、`OPTIMIZE=true`、缓存为主，与本子技能口径一致；旧版提到的 "MindSpore Dataset 自动调优（autotune）" 未在 2.11 数据处理教程中展开，使用前查 `mindspore.dataset` API。
+- `mindspore.dataset` 的常用接口（`*Dataset`、`GeneratorDataset`、`map`、`batch`、`create_*_iterator`）在 2.11.0 **未见破坏性变更**；数据处理被明确分为 **Pipeline 模式**（并发流水线，训练用）与 **轻量化模式**（单样本直接调用变换，调试/推理用）。差异全量见 [主 SKILL §2.1 版本差异总表](../../SKILL.md#ver-diff)。
+- 数据侧性能优化以 `num_parallel_workers`、`python_multiprocessing`、`max_rowsize`、`OPTIMIZE=true`、缓存为主；旧版提到的 "MindSpore Dataset 自动调优（autotune）" 未在 2.11 数据处理教程中展开，使用前查 `mindspore.dataset` API。
+
+> ⚠️ 待核实：自动数据增强（`dataset/augment`）与"自动调优"类能力在 2.11 的入口与可用性（doc-sources #32）。
+
 - 环境变量类开关（NUMA、共享内存等）见 [environment-and-versions.md](../../references/environment-and-versions.md) 与官方环境变量清单。
 
 ## 6. 输出模板

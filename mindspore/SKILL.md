@@ -33,23 +33,46 @@ author: YuYan
 - 环境准备、版本配套、环境变量与安装校验见 [environment-and-versions.md](./references/environment-and-versions.md)。
 - 无法从官方文档确认的 API、命令、参数，一律在文中用 **⚠️ 待核实** 标注，并在 [doc-sources.md](./references/doc-sources.md) 的待核实清单中登记，禁止臆造。
 
-### 2.1 2.11.0 相对 2.4/2.5 的主要变化（写代码前必看）
+<a id="ver-diff"></a>
+
+### 2.1 版本差异总表（2.11.0 相对 2.4/2.5）
+
+**本节是整套技能唯一的"版本差异"真源**：各子技能与 references 只保留本技能必需的一句结论并链接回本节，不再重复展开。
 
 2.11 做了一轮接口收敛：老接口大多保留但标注"将在后续版本中废弃"，图编译等级收敛为两级，自定义算子接口收窄。迁移旧代码或复现旧教程时按下表对照。
 
 | 项 | 2.4/2.5 及更早 | 2.11.0 | 影响 |
 |---|---|---|---|
-| 上下文接口 | 全部塞进 `ms.set_context(...)` | `set_context` 整体弃用；拆分为 `ms.set_device()`、`ms.jit()`、`ms.runtime.set_memory()`、`ms.runtime.launch_blocking()`、`ms.set_deterministic()`、`ms.set_recursion_limit()`、`ms.device_context.*` | 新代码优先用新接口；旧写法仍可跑但会告警 |
+| 上下文接口 | 全部塞进 `ms.set_context(...)` | `set_context` 整体弃用；拆分为 `ms.set_device()`、`ms.jit()`、`ms.runtime.set_memory()`、`ms.runtime.launch_blocking()`、`ms.set_deterministic()`、`ms.set_recursion_limit()`、`ms.device_context.*` | 新代码优先用新接口；旧写法仍可跑但会告警；逐参数替换清单见 [environment-and-versions.md](./references/environment-and-versions.md) 第 4 节 |
 | 编译等级 | `jit_level` = `O0/O1/O2`（O2 图下沉） | `jit_level` 仅 `O0/O1`；`"O2"` 自 2.9.0 弃用；图下沉改由 `JitConfig(exc_mode="sink")` 控制 | 不要再用 `jit_level="O2"` |
 | 静态图语法级别 | `set_context(jit_syntax_level=...)` | 用 `ms.jit(fullgraph=True/False)` 表达（`STRICT`/`LAX` 等价） | `JitConfig.jit_syntax_level` 仍可用 |
-| `ops.Custom` | `Custom(func, bprop, out_dtype, func_type='hybrid', out_shape, reg_info)`；支持 `hybrid/akg/tbe/aot/pyfunc/julia/aicpu` | `Custom(func, out_shape=None, out_dtype=None, func_type='pyfunc', bprop=None, reg_info=None)`；`func_type` 仅 `aot`/`pyfunc`；`aot` 支持 Ascend/GPU/CPU | 按关键字传参，避免位置参数踩签名差异 |
-| Ascend C 接入 | 主要走 `ops.Custom` + `reg_info` | 仍走 `ops.Custom(func="算子名", func_type="aot")`，**无需 reg_info**；动态图推荐 `ops.CustomOpBuilder` | 动态图仅支持 Tensor 输入输出 |
+| `ops.Custom` | `Custom(func, bprop, out_dtype, func_type='hybrid', out_shape, reg_info)`；支持 `hybrid/akg/tbe/aot/pyfunc/julia/aicpu` | `Custom(func, out_shape=None, out_dtype=None, func_type='pyfunc', bprop=None, reg_info=None)`；`func_type` 仅 `aot`/`pyfunc`；`aot` 支持 Ascend/GPU/CPU | 按关键字传参，避免位置参数踩签名差异；旧取值是否仍兼容见 doc-sources 第 3 节 |
+| Ascend C 接入 | 主要走 `ops.Custom` + `reg_info` | 仍走 `ops.Custom(func="算子名", func_type="aot")`，**无需 reg_info**；动态图推荐 `ops.CustomOpBuilder` | 动态图仅支持 Tensor 输入输出；C++ infer 时 `func="<infer.cc路径>:算子名"` |
 | 混合精度等级 | `O0~O3` | `O0~O3` + 实验性 `auto`（算子级黑白名单 + promote） | `auto` 可能输出低精度，需手动转 dtype |
-| 并行配置 | `set_auto_parallel_context` | 该接口弃用，推荐 `AutoParallel`；新增 `optimizer_level`、更多 pipeline scheduler | 新项目用 `AutoParallel(net, parallel_mode="semi_auto")` |
+| 并行配置 | `set_auto_parallel_context` | 该接口弃用，推荐 `AutoParallel`；新增 `optimizer_level`、更多 pipeline scheduler | 新项目用 `AutoParallel(net, parallel_mode="semi_auto")`；`parallel_mode` 5 种取值不变 |
 | Profiler | `ms.Profiler(output_path=...)` + `analyse()` | `ms.profiler.profile(...)` + `start()/step()/stop()`；`ms.Profiler` 弃用；离线解析 `ms.profiler.profiler.analyse()` | 可视化工具改为 MindStudio Insight |
 | 图算融合 | `set_context(enable_graph_kernel=True)` | 该参数已不在 `set_context` 参数表；融合策略用环境变量 `MS_DEV_GRAPH_KERNEL_FLAGS` | 是否默认开启 ⚠️ 待核实 |
 | 归一化/正则层 | `BatchNorm2d(momentum=0.9)`、`Dropout(keep_prob=)` | `Dropout` 已支持 `p`（丢弃率，与 PyTorch 同义）；`BatchNorm2d`/`Conv2d` 文档标注"2.9.0 之后将调整签名" | 显式传参与验证见 [api-mapping.md](./skills/torch-migration/references/api-mapping.md) |
-| 迁移路径 | 手工对照映射表 | 新增 `mindspore.mint`（PyTorch-like API）；迁移指南移到 `tutorials/zh-CN/r2.11.0/model_migration/` | 能对上的优先用 mint，缺的再回退 `nn`/`ops` |
+| 模型导出 | `file_format` 支持 AIR/ONNX/MINDIR | AIR 已弃用将删除；仍支持 `ONNX`/`MINDIR`；`@ms.jit` 修饰的函数也可导出 MINDIR | MINDIR 不支持带字典属性的算子导出 |
+| 训练高阶接口 | `Model.train` + `model.eval` 两段式 | 新增 `Model.fit(epoch, train_dataset, valid_dataset=None, valid_frequency=1, callbacks=None, dataset_sink_mode=False, valid_dataset_sink_mode=False, sink_size=-1, initial_epoch=0)` 做"边训练边推理" | `EarlyStopping` 的 `eval_loss` 监控只在 `fit()` 路径下记录 |
+| 多卡启动 | `msrun --cluster_time_out` 默认 300 | 默认 **600** 秒；新增 `--tail_worker_log=<rank_id>`（配合 `--join=True` 只回显指定 worker 日志） | 显式写 300 更保守，便于快速失败 |
+| 安装基线 | Python 3.9、CANN 8.x | Python **3.10-3.12**、GCC 9.5.0-11.3.0（优选 9.5.0）、CANN **9.0.x/9.1.x/9.2.x** | CANN 9.x 环境变量脚本在 `${LOCAL_ASCEND}/cann/set_env.sh`；`run_check` 前先 `set_device` |
+| 迁移路径 | 手工对照映射表 | 新增 `mindspore.mint`（PyTorch-like API），官方映射表大量条目指向 mint；迁移指南移到 `tutorials/zh-CN/r2.11.0/model_migration/` | 能对上的优先用 mint，缺的再回退 `nn`/`ops` |
+| 数据处理 | 教程分散在 `docs/.../dataset` | 明确分 **Pipeline 模式**（并发流水线，训练用）与 **轻量化模式**（单样本直接调用变换，调试/推理用） | 常用 `dataset` API 无破坏性变更，旧写法可直接用 |
+| 文档与源码链接 | 教程在 `docs/zh-CN/<版本>/model_train/` 等；源码在 gitee | 教程改到 `tutorials/zh-CN/<版本>/` 下的 `custom_program/`、`parallel/`、`debug/`、`model_migration/`；源码改 atomgit | 旧 URL 会 404；Ascend C 教程与用例目录同步变更 |
+
+**逐项细节（收敛自各子技能原文，避免遗漏）**
+
+1. **`ms.jit` 签名**：`jit(function=None, *, capture_mode='ast', jit_level='O0', dynamic=0, fullgraph=False, backend='', **options)`；`capture_mode` 取 `ast/bytecode/trace`；`jit_level` 仅 `O0/O1` 且仅在 `ms_backend` 下生效；`backend="GE"` 自 2.9.0 弃用，`infer_boost` 自 2.10.0 弃用。`JitConfig` 现为 `JitConfig(jit_level="", exc_mode="auto", jit_syntax_level="", debug_level="RELEASE", infer_boost="off", **kwargs)`，`exc_mode` 取 `auto/sink/no_sink`（`sink` 仅昇腾）。
+2. **精度模式默认值**：`precision_mode` 由旧文档常写的 `force_fp16` 改为 **`must_keep_origin_dtype`**；入口也从 `set_context(ascend_config=...)` 迁到 `ms.device_context.ascend.op_precision.precision_mode(...)`。
+3. **编译缓存与存图**：`enable_compile_cache`/`compile_cache_path`/`save_graphs`/`save_graphs_path` 仍可用但官方建议改用环境变量 `MS_COMPILER_CACHE_ENABLE`、`MS_COMPILER_CACHE_PATH`、`MS_DEV_SAVE_GRAPHS`、`MS_DEV_SAVE_GRAPHS_PATH`。
+4. **内存参数**：迁到 `ms.runtime.set_memory(init_size="2GB", increase_size="2GB", max_size="1024GB", optimize_level="O0", huge_page_reserve_size="0GB")`；`memory_optimize_level`/`max_device_memory`/`mempool_block_size` 仍可用但已弃用。
+5. **`amp` 的 `auto` 等级**：`auto_whitelist` 转低精度、`auto_blacklist` 保 fp32、`promote_list` 提升到输入中最高浮点精度、其余沿用输入类型；Cell 上 `to_float` 优先于 `auto`；`Model`/`build_train_network` 训练已转换网络时须把 `amp_level`/`level` 设为 `O0` 避免重复转换。
+6. **并行新增项**：`AutoParallel(network, parallel_mode="semi_auto")` 支持链式 `dataset_strategy`、`comm_fusion`、`enable_gradients_mean`、`enable_fp32_communication`、`hsdp`、`pipeline`、`save/load_param_strategy_file`；`parallel_optimizer_config.optimizer_level` 取 `level1`（切权重+优化器状态）/`level2`（再切梯度）/`level3`（反向前 allgather 权重）；`pipeline_scheduler` 支持 `gpipe/1f1b/seqpipe/seqvpp/seqsmartvpp/zero_bubble_v`。
+7. **Profiler 细节**：`mindspore.profiler.profile(activities, with_stack, profile_memory, data_process, parallel_strategy, start_profile, hbm_ddr, pcie, sync_enable, record_shapes, schedule, on_trace_ready, experimental_config)`；配合 `schedule` 与 `step()` 做区间采集；`DynamicProfilerMonitor(cfg_path, output_path)` 与 `MS_PROFILER_OPTIONS`、mstx 为不改脚本的替代方案。
+8. **`EarlyStopping` 类路径**：`mindspore.train.EarlyStopping(monitor='eval_loss', min_delta=0, patience=0, verbose=False, mode='auto', baseline=None, restore_best_weights=False)`；`monitor` 支持 `'loss'`、`'eval_loss'` 及 `Model` 的 metric 名，`train()` 路径下请用 `'loss'`。
+9. **Ascend C 相关路径**：教程 `tutorials/zh-CN/r2.11.0/custom_program/operation/op_custom_ascendc.html`；用例目录 `atomgit.com/mindspore/mindspore/tree/v2.11.0/tests/st/custom/ops_custom/ascendc`；自研算子用 `custom_compiler` 离线编译部署，参数见 [ascendc-workflow.md](./skills/custom-operator/references/ascendc-workflow.md)。
+10. **昇腾侧 `jit_level` 选择**：自定义算子官方样例使用 `jit_config={"jit_level": "O0"}`，避免优化阶段与自定义算子的 IR 定义冲突；2.11 无 `O2`。
 
 > 上述变化同时意味着：**网上大量 2.4/2.5 教程不能直接照抄**。遇到示例与本文冲突时，以 r2.11.0 文档为准，并在结论里说明版本前提。
 

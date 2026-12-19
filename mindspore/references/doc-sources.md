@@ -121,43 +121,63 @@ MindSpore 官网文档路径形如 `https://www.mindspore.cn/docs/zh-CN/<版本>
 
 ## 3. 待核实清单
 
-下表同时保留**尚未从 2.11 文档确认**的条目与**新发现**的疑点；已解决的问题从表中移除并在第 2 节记录。
+33 条按"**能不能靠文档解决**"分三类，编号保持不变（正文引用 `#n` 即指本表编号）。已解决的条目从本表移除，并在第 2 节记录结论。
 
-| # | 条目 | 出现位置 | 核实方式 |
-|---|---|---|---|
-| 1 | `msopgen gen -f` 的 framework 取值（MindSpore 应为 `ms`）在不同 CANN 版本是否一致 | `skills/custom-operator/references/ascendc-workflow.md` | CANN msOpGen 文档参数表 + 实测 |
-| 2 | `MS_ASCEND_CHECK_OVERFLOW_MODE` 的合法取值与是否仍生效——2.11 的环境变量清单未收录该变量 | `skills/performance-tuning/references/graph-and-mixed-precision.md` | 昇腾精度调优文档 + 实测 |
-| 3 | `jit_level=O1` 对动态 shape 的支持边界（是否要求 batch 维固定）；`jit(dynamic=1)` 与 `exc_mode` 的组合限制 | `references/graph-mode-constraints.md` | `mindspore.jit` 文档 + 实测 |
-| 4 | `nn.BatchNorm2d` 在 2.11 **实际运行签名**是否已切到 `momentum=0.1` + `track_running_stats`（API 页仍展示旧签名，仅附警告） | `skills/torch-migration/references/api-mapping.md` | 目标环境 `inspect.signature(nn.BatchNorm2d)` + API 页 |
-| 5 | 2.11 中 `func_type="hybrid"/"tbe"/"akg"/"aicpu"/"julia"` 是否完全不可用（API 页只列 `aot`/`pyfunc`，但旧教程仍在流转） | `skills/custom-operator/references/ops-custom-and-debug.md` | 目标版本实测 + Release Notes |
-| 6 | `mindconverter`（PyTorch 脚本半自动转换工具）在 2.x 是否仍维护 | `skills/torch-migration/SKILL.md` | MindSpore Dev Toolkit 文档 |
-| 7 | `Model.train(dataset_sink_mode=True)` 与动态 shape / 可变 batch 的组合限制 | `skills/performance-tuning/references/profiling-and-memory.md` | `Model.train` 文档 + 实测 |
-| 8 | `ms.export` 的 `file_format="ONNX"` 在 2.11 的算子/后端覆盖范围 | `skills/model-development/references/inference-and-export.md` | `mindspore.export` 文档 + 实测 |
-| 9 | `mindspore.EarlyStopping` 是否为顶层导出（2.11 仅有 `mindspore.train.EarlyStopping` 页面） | `skills/model-development/references/training-and-evaluation.md` | `hasattr(ms, "EarlyStopping")` |
-| 10 | 图算融合在 2.11 是否默认开启、`enable_graph_kernel` 是否仍可用（该参数已从 `set_context` 参数表移除） | `skills/performance-tuning/references/graph-and-mixed-precision.md` | 2.11 Release Notes + `MS_DEV_GRAPH_KERNEL_FLAGS` 实测 |
-| 11 | Ascend C AOT 教程示例中的 `ops.Custom` 参数顺序（`bprop/out_dtype` 在前）与 API 页签名（`out_shape` 在前）不一致，是否只是文档滞后 | `skills/custom-operator/references/ascendc-workflow.md` | 目标版本 `inspect.signature(ops.Custom)` |
-| 12 | AOT 教程"常见问题"写 `--cann_package_path`，参数表写 `--ascend_cann_package_path`，实际接受哪个 | `skills/custom-operator/references/ascendc-workflow.md` | `python setup.py -h` |
-| 13 | `Model.fit` 的起始版本（2.11 文档已提供，但未标注引入版本） | `skills/model-development/references/training-and-evaluation.md` | 各版本 RELEASE 记录 |
-| 14 | `mindspore.mint` 对 `nn.MultiheadAttention`、稀疏算子的覆盖情况 | `skills/torch-migration/references/api-mapping.md` | mint 支持列表页 |
-| 15 | 优化器状态在 ckpt 中的键名前缀与加载方式（断点续训） | `skills/model-development/references/training-and-evaluation.md` | 实测 `param_dict.keys()` + 优化器文档 |
-| 16 | `SummaryRecord` 在 2.x 的可用性与推荐替代 | `skills/model-development/references/training-and-evaluation.md` | `mindspore.train.summary` API 页 |
-| 17 | `ms.export` 对 `None` 维（动态轴）的支持情况与所需上下文配置 | `skills/model-development/references/inference-and-export.md` | `mindspore.export` 文档 + 实测 |
-| 18 | `mindspore_lite` 的 `Context` 设备字段命名（如 `context.ascend.device_id`） | `skills/model-development/references/inference-and-export.md` | 所装 `mindspore_lite` 的 API 页 |
-| 19 | `RANK_TABLE_FILE` 相关环境变量在新版本中的弃用状态 | `skills/performance-tuning/references/distributed-training.md` | 动态组网文档 |
-| 20 | `shard` 的导入位置（`ms.shard` / `mindspore.parallel.shard`）与 `Cell.shard()` 可用性 | `skills/performance-tuning/references/distributed-training.md` | 并行 API 页 |
-| 21 | `PipelineCell` 在 2.11 的推荐写法与 `pipeline_config` 各可选项的生效条件 | `skills/performance-tuning/references/distributed-training.md` | 流水线并行教程 |
-| 22 | `FixedLossScaleUpdateCell`/`DynamicLossScaleUpdateCell` 在 2.11 的签名 | `skills/performance-tuning/references/graph-and-mixed-precision.md` | `mindspore.nn` API 页 |
-| 23 | `ms.amp.custom_mixed_precision` 的 2.11 参数（指定黑名单/白名单） | `skills/performance-tuning/references/graph-and-mixed-precision.md` | `mindspore.amp.custom_mixed_precision` 页 |
-| 24 | `x.ascontiguousarray()` 是否仍是可用的 Tensor 方法（替代 `contiguous()`） | `skills/torch-migration/references/api-mapping.md` | `mindspore.Tensor` API 页 |
-| 25 | `ops.norm` 的关键字名（`ord`/`p`） | `skills/torch-migration/references/api-mapping.md` | `mindspore.ops.norm` 页 |
-| 26 | `nn.MultiheadAttention` 在 2.11 的可用性与参数名 | `skills/torch-migration/references/api-mapping.md` | `mindspore.nn` API 页 |
-| 27 | 手动 all_reduce 的推荐入口（`ops.AllReduce` / mint.distributed / comm_func） | `skills/torch-migration/references/api-mapping.md` | 通信 API 页 + 实测 |
-| 28 | `ds.config` 全局配置接口（`set_prefetch_size`/`set_num_parallel_workers`/`set_numa_enable` 等）在 2.11 的名称与默认值 | `skills/data-processing/references/distributed-and-cache.md` | `mindspore.dataset.config` API 页 |
-| 29 | `SubsetSampler`/`SequentialSampler` 在 2.11 的可用性与参数 | `skills/data-processing/references/sampler-and-batching.md` | `mindspore.dataset.loading` 采样器 API 列表 |
-| 30 | `bucket_by_sequence_length` 的 2.11 参数名与 `pad_info` 取值格式 | `skills/data-processing/references/sampler-and-batching.md` | `mindspore.dataset.Dataset.bucket_by_sequence_length` API 页 |
-| 31 | `GeneratorDataset` 的 `max_rowsize` 单位与默认值 | `skills/data-processing/references/data-pipeline.md` | `mindspore.dataset.GeneratorDataset` API 页 |
-| 32 | 自动数据增强（`dataset/augment`）与"自动调优"类能力在 2.11 的入口与可用性 | `skills/data-processing/SKILL.md` | `dataset/augment.html` + Release Notes |
-| 33 | 多卡数据分片与 `dataset_sink_mode` 组合时"每卡 batch 数必须一致"的具体校验方式 | `skills/data-processing/references/distributed-and-cache.md` | `Model.train` 文档 + 实测 |
+**三类的处理节奏**
+
+| 类别 | 含义 | 节奏 |
+|---|---|---|
+| A 查文档即可 | 2.11 API 页/教程页已有明确答案，只是尚未回填 | 下一个文档整理批次内**逐条清零**（预计一轮可清 18 条）；回填后移入第 2 节 |
+| B 需环境实测 | 文档表述含糊或与行为可能不一致，必须在 2.11 + CANN 9.x 环境跑一次 | 随 `examples/` 最小工程落地，按"影响主流程 → 细节参数"排序；先做 #3/#5/#7 |
+| C 文档自相矛盾 | 同一版本不同页面说法冲突，技能内不自行裁定 | 正文统一以 API 页为准并标注冲突；累计后向 atomgit `mindspore/docs` 提 issue |
+
+### 3.1 A 类：查文档即可（18 条）
+
+| # | 条目 | 出现位置 | 影响面 | 清理节奏 / 验证途径 |
+|---|---|---|---|---|
+| 1 | `msopgen gen -f` 的 framework 取值（MindSpore 应为 `ms`）在不同 CANN 版本是否一致 | `skills/custom-operator/SKILL.md`、`skills/custom-operator/references/ascendc-workflow.md` | 中：命令写错则工程生成失败 | 查 CANN msOpGen 参数表；随 `examples/` 的算子示例固化一条命令 |
+| 6 | `mindconverter`（PyTorch 脚本半自动转换工具）在 2.x 是否仍维护 | `skills/torch-migration/SKILL.md` | 低：仅影响"是否有半自动工具"的预期 | 查 MindSpore Dev Toolkit 文档；无结论则正文只保留"社区工具，需自测" |
+| 13 | `Model.fit` 的起始版本（2.11 文档已提供，但未标注引入版本） | `skills/model-development/references/training-and-evaluation.md` | 中：决定能否在 2.9/2.10 直接用 | 查各版本 RELEASE 记录；结论写成"自 x.y 起" |
+| 14 | `mindspore.mint` 对 `nn.MultiheadAttention`、稀疏算子的覆盖情况 | `skills/torch-migration/references/api-mapping.md` | 中：影响迁移路线选 mint 还是原生 | 查 mint 支持列表页；结论回填 api-mapping 第 17 节"使用建议" |
+| 16 | `SummaryRecord` 在 2.x 的可用性与推荐替代 | `skills/model-development/references/training-and-evaluation.md` | 低：手写循环记录日志时才用到 | 查 `mindspore.train.summary` API 页 |
+| 19 | `RANK_TABLE_FILE` 相关环境变量在新版本中的弃用状态 | `skills/performance-tuning/references/distributed-training.md` | 中：多机启动方式选择 | 查动态组网文档；结论合并到启动方式小节 |
+| 20 | `shard` 的导入位置（`ms.shard` / `mindspore.parallel.shard`）与 `Cell.shard()` 可用性 | `skills/performance-tuning/references/distributed-training.md` | 高：半自动并行代码直接依赖 | 查并行 API 页；回填后跑一次单机多卡验证 |
+| 21 | `PipelineCell` 在 2.11 的推荐写法与 `pipeline_config` 各可选项的生效条件 | `skills/performance-tuning/references/distributed-training.md` | 高：流水线并行能否落地 | 查流水线并行教程；补齐第 6 节参数表 |
+| 22 | `FixedLossScaleUpdateCell`/`DynamicLossScaleUpdateCell` 在 2.11 的签名 | `skills/performance-tuning/references/graph-and-mixed-precision.md` | 中：loss scale 手写方案 | 查 `mindspore.nn` API 页 |
+| 23 | `ms.amp.custom_mixed_precision` 的 2.11 参数（指定黑名单/白名单） | `skills/performance-tuning/references/graph-and-mixed-precision.md` | 中：自定义精度策略 | 查 `mindspore.amp.custom_mixed_precision` 页 |
+| 24 | `x.ascontiguousarray()` 是否仍是可用的 Tensor 方法（替代 `contiguous()`） | `skills/torch-migration/references/api-mapping.md` | 低：影响个别迁移写法 | 查 `mindspore.Tensor` API 页 |
+| 25 | `ops.norm` 的关键字名（`ord`/`p`） | `skills/torch-migration/references/api-mapping.md` | 低 | 查 `mindspore.ops.norm` 页 |
+| 26 | `nn.MultiheadAttention` 在 2.11 的可用性与参数名 | `skills/torch-migration/references/api-mapping.md` | 高：Transformer 类模型迁移必经 | 查 `mindspore.nn` API 页；回填映射表第 6 节 |
+| 28 | `ds.config` 全局配置接口（`set_prefetch_size`/`set_num_parallel_workers`/`set_numa_enable` 等）在 2.11 的名称与默认值 | `skills/data-processing/references/distributed-and-cache.md` | 中：数据侧全局调优入口 | 查 `mindspore.dataset.config` API 页；确认后替换正文的"⚠️ 待核实" |
+| 29 | `SubsetSampler`/`SequentialSampler` 在 2.11 的可用性与参数 | `skills/data-processing/references/sampler-and-batching.md` | 中：采样器选型表完整性 | 查 `mindspore.dataset.loading` 采样器 API 列表 |
+| 30 | `bucket_by_sequence_length` 的 2.11 参数名与 `pad_info` 取值格式 | `skills/data-processing/references/sampler-and-batching.md` | 高：变长序列（NLP）管线必需 | 查 `Dataset.bucket_by_sequence_length` API 页；回填后给最小示例 |
+| 31 | `GeneratorDataset` 的 `max_rowsize` 单位与默认值 | `skills/data-processing/references/data-pipeline.md` | 中：共享内存报错时才用到 | 查 `GeneratorDataset` API 页；回填代码注释 |
+| 32 | 自动数据增强（`dataset/augment`）与"自动调优"类能力在 2.11 的入口与可用性 | `skills/data-processing/SKILL.md` | 低：非主流程 | 查 `dataset/augment.html` + Release Notes；无则正文改为"2.11 未收录" |
+
+### 3.2 B 类：需环境实测（12 条）
+
+| # | 条目 | 出现位置 | 影响面 | 清理节奏 / 验证途径 |
+|---|---|---|---|---|
+| 2 | `MS_ASCEND_CHECK_OVERFLOW_MODE` 的合法取值与是否仍生效——2.11 的环境变量清单未收录该变量 | `references/environment-and-versions.md`、`skills/performance-tuning/references/graph-and-mixed-precision.md` | 中：溢出定位手段 | 昇腾精度调优文档 + 设 `INFNAN_MODE` 跑一次故意溢出用例；无效则改用 loss scale 检测 |
+| 3 | `jit_level=O1` 对动态 shape 的支持边界（是否要求 batch 维固定）；`jit(dynamic=1)` 与 `exc_mode` 的组合限制 | `references/graph-mode-constraints.md` | **高**：动态 shape 训练是否可行 | 2.11 环境跑可变 batch 用例，分别试 `O0/O1` × `dynamic=0/1`；优先做 |
+| 5 | 2.11 中 `func_type="hybrid"/"tbe"/"akg"/"aicpu"/"julia"` 是否完全不可用（API 页只列 `aot`/`pyfunc`，但旧教程仍在流转） | `skills/custom-operator/SKILL.md`、`skills/custom-operator/references/ops-custom-and-debug.md` | **高**：旧算子工程能否迁移 | 2.11 环境构造 `ops.Custom(func_type="tbe")` 看是否抛 `ValueError`；优先做 |
+| 7 | `Model.train(dataset_sink_mode=True)` 与动态 shape / 可变 batch 的组合限制 | `skills/performance-tuning/references/profiling-and-memory.md` | **高**：下沉能否与变长数据共存 | 2.11 环境用 `drop_remainder=False` + sink 跑 2 个 epoch；优先做 |
+| 8 | `ms.export` 的 `file_format="ONNX"` 在 2.11 的算子/后端覆盖范围 | `skills/model-development/references/inference-and-export.md` | 中：跨框架交付 | 用 ResNet/Transformer 各导一次，记录失败算子 |
+| 9 | `mindspore.EarlyStopping` 是否为顶层导出（2.11 仅有 `mindspore.train.EarlyStopping` 页面） | `skills/model-development/references/training-and-evaluation.md` | 低：写错导入路径 | `python -c "import mindspore as ms; print(hasattr(ms,'EarlyStopping'))"` |
+| 10 | 图算融合在 2.11 是否默认开启、`enable_graph_kernel` 是否仍可用（该参数已从 `set_context` 参数表移除） | `SKILL.md`、`skills/performance-tuning/references/graph-and-mixed-precision.md` | 中：性能基线是否已含融合 | 对比设/不设 `MS_DEV_GRAPH_KERNEL_FLAGS` 的 step time；看 `set_context` 是否抛未知参数 |
+| 15 | 优化器状态在 ckpt 中的键名前缀与加载方式（断点续训） | `skills/model-development/references/training-and-evaluation.md` | 高：断点续训正确性 | 保存后打印 `param_dict.keys()` 与 `net.parameters_dict().keys()` 对比 |
+| 17 | `ms.export` 对 `None` 维（动态轴）的支持情况与所需上下文配置 | `skills/model-development/references/inference-and-export.md` | 中：动态 shape 导出 | 用 `None` 维导出 MINDIR，再用 Lite 转换验证 |
+| 18 | `mindspore_lite` 的 `Context` 设备字段命名（如 `context.ascend.device_id`） | `skills/model-development/references/inference-and-export.md` | 低：端侧推理脚本 | 按所装 `mindspore_lite` 版本 `help(Context)` 校验 |
+| 27 | 手动 all_reduce 的推荐入口（`ops.AllReduce` / mint.distributed / comm_func） | `skills/torch-migration/references/api-mapping.md` | 中：自定义梯度聚合 | 单机 2 卡实测三者可用性，保留一个主入口 |
+| 33 | 多卡数据分片与 `dataset_sink_mode` 组合时"每卡 batch 数必须一致"的具体校验方式 | `skills/data-processing/references/distributed-and-cache.md` | 中：多卡吞吐与正确性 | 2 卡跑 `msrun`，统计各卡 `get_dataset_size()` 与总样本数 |
+
+### 3.3 C 类：文档自相矛盾（3 条）
+
+| # | 条目 | 出现位置 | 影响面 | 处理方式 / 验证途径 |
+|---|---|---|---|---|
+| 4 | `nn.BatchNorm2d` 在 2.11 **实际运行签名**是否已切到 `momentum=0.1` + `track_running_stats`（API 页仍展示旧签名，仅附警告） | `skills/torch-migration/references/api-mapping.md` | **高**：BN 动量语义错会让训练不收敛 | 正文以 API 页签名为准并显式传 `momentum`；`inspect.signature` 实测后回填；冲突向 atomgit `mindspore/docs` 提 issue |
+| 11 | Ascend C AOT 教程示例的 `ops.Custom` 参数顺序（`bprop/out_dtype` 在前）与 API 页（`out_shape` 在前）冲突 | `skills/custom-operator/references/ascendc-workflow.md` | 中：位置传参会静默错位 | 正文强制"关键字传参"，示例保持关键字写法；实测后在两处注明"教程滞后" |
+| 12 | AOT 教程"常见问题"写 `--cann_package_path`，参数表写 `--ascend_cann_package_path`，实际接受哪个 | `skills/custom-operator/references/ascendc-workflow.md` | 中：编译部署命令失败 | 正文写参数表版本并加一行"若报未知参数改试 `--cann_package_path`"；`python setup.py -h` 确认后收敛 |
 
 ## 4. 内容更新约定
 

@@ -17,7 +17,7 @@
 3. 层数很多、想少调参 → `auto_parallel` + `search_mode`。
 4. 以上都不满足 → 考虑流水线并行 / 重计算 / offload。
 
-> **2.11 变化**：`ms.set_auto_parallel_context(...)` 已标注"将在后续版本中废弃"，官方替代是 `mindspore.parallel.auto_parallel.AutoParallel`。两者可以混用一段时间，但**新工程优先用 `AutoParallel`**；`parallel_mode` 的 5 种取值不变。
+> **2.11 结论**：`set_auto_parallel_context` 已弃用，新工程用 `AutoParallel`（`parallel_mode` 的 5 种取值不变）。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 ## 2. 数据并行完整模板
 
@@ -92,7 +92,7 @@ msrun --worker_num=8 --local_worker_num=8 \
 ```
 
 - `msrun` 会拉起 1 个 Scheduler 与 `worker_num` 个 Worker；单机默认 `master_addr=127.0.0.1`，无需 `node_rank`。
-- 2.11 中 `--cluster_time_out` 默认 **600** 秒（上面显式写 300 更保守）；2.11 还支持 `--tail_worker_log=<rank_id>` 在 `--join=True` 时只回显指定 worker 日志。
+- 2.11 中 `--cluster_time_out` 默认 **600** 秒（上面显式写 300 更保守），并支持 `--tail_worker_log=<rank_id>`；对应差异见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 - `msrun` 会导出 `MS_ROLE`、`MS_SCHED_HOST`、`MS_SCHED_PORT`、`MS_WORKER_NUM`、`MS_TOPO_TIMEOUT`，同时兼容 `RANK_ID`/`RANK_SIZE`。
 - 多机时需额外指定 `--master_addr`、`--node_rank`。
   > ⚠️ 待核实：多机 `msrun` 的 `--master_addr/--node_rank` 与 `--worker_num` 组合要求，按目标版本文档核对。
@@ -139,7 +139,7 @@ def matmul_fn(x, w):
 - 策略可复用：`strategy_ckpt_config={"save_file": "./stra.json"}` / `{"load_file": "./stra.json"}`，避免每次重新搜索。
 - 数据集切分：`dataset_strategy` 显式声明，例如 `((1, 8), (1, 8))` 表示两个输入都按第 0 维切 8 份。
 
-### 4.1 2.11 推荐写法：`AutoParallel`
+### 4.1 推荐写法：`AutoParallel`（2.11 新增入口，差异见 [主 SKILL §2.1](../../../SKILL.md#ver-diff)）
 
 ```python
 from mindspore.parallel.auto_parallel import AutoParallel

@@ -18,7 +18,7 @@ pip install mindspore==2.11.0 -i https://repo.mindspore.cn/pypi/simple \
 
 安装前必须确认三件事：**Python 版本（3.10-3.12）、CANN 版本（9.0.x/9.1.x/9.2.x）、芯片型号**。
 
-> **2.11 变化**：安装页给出的依赖基线为 Python 3.10-3.12、GCC 9.5.0-11.3.0（优选 9.5.0）；2.4 时代的 Python 3.9 已不在支持范围内。
+> **2.11 结论**：依赖基线为 Python 3.10-3.12、GCC 9.5.0-11.3.0（优选 9.5.0），Python 3.9 已不支持。差异全量见 [主 SKILL §2.1 版本差异总表](../SKILL.md#ver-diff)。
 
 ## 2. 冒烟验证
 
@@ -47,7 +47,7 @@ source /usr/local/Ascend/cann/set_env.sh        # CANN 9.x 的环境脚本路径
 python -c "import mindspore as ms; print(ms.get_context('device_target'))"
 ```
 
-> **2.11 变化**：CANN 9.x 的环境变量脚本位于 `${LOCAL_ASCEND}/cann/set_env.sh`（旧文档常写 `${LOCAL_ASCEND}/set_env.sh`），路径写错会出现找不到 `libhccl.so` 之类的报错。
+> **2.11 结论**：CANN 9.x 的环境变量脚本在 `${LOCAL_ASCEND}/cann/set_env.sh`（旧路径 `${LOCAL_ASCEND}/set_env.sh` 会报找不到 `libhccl.so`）。差异全量见 [主 SKILL §2.1 版本差异总表](../SKILL.md#ver-diff)。
 
 ## 3. 常用环境变量
 
@@ -80,7 +80,7 @@ ms.set_device("Ascend", 0)          # = device_target + device_id（2.11 推荐�
 ms.set_context(mode=ms.GRAPH_MODE)  # 执行模式仍通过 set_context 设置；训练默认图模式
 ```
 
-> **2.11 变化**：`ms.set_context(device_target=..., device_id=...)` 仍可用但已在文档中标注"将在后续版本中废弃"，替代接口为 `ms.set_device(device_target, device_id=None)`；建议在 `ms.communication.init()` 之前调用。
+> **2.11 结论**：`set_context(device_target=..., device_id=...)` 已弃用，改用 `ms.set_device(device_target, device_id=None)`，并建议在 `ms.communication.init()` 之前调用。差异全量见 [主 SKILL §2.1 版本差异总表](../SKILL.md#ver-diff)。
 
 其余常用配置的新旧入口对照：
 

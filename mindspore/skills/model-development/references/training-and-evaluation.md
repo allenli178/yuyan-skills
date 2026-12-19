@@ -80,7 +80,7 @@ model.fit(epoch=10,
           dataset_sink_mode=False)
 ```
 
-> **2.11 变化**：`Model.fit(epoch, train_dataset, valid_dataset=None, valid_frequency=1, callbacks=None, dataset_sink_mode=False, valid_dataset_sink_mode=False, sink_size=-1, initial_epoch=0)` 把"训练 + 周期性验证 + 早停"合成一个入口。`EarlyStopping` 的 `monitor` 支持 `'loss'`、`'eval_loss'` 与实例化 `Model` 时传入的 metric 名称，只有在 `fit()` 路径下才会记录 `eval_loss` 的变化，用 `train()` 时请改用 `'loss'`。
+> **2.11 结论**：`Model.fit(...)` 把"训练 + 周期性验证 + 早停"合成一个入口；`eval_loss` 只在 `fit()` 路径下记录，用 `train()` 时 `EarlyStopping.monitor` 改用 `'loss'`。完整签名与差异见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 > ⚠️ 待核实：`Model.fit` 的引入版本（2.11 文档已提供，但未标注起始版本），在 2.9/2.10 环境使用前先 `hasattr(model, "fit")` 校验。
 
 ## 2. 常用回调（callbacks）
@@ -104,7 +104,7 @@ callbacks = [
 ]
 ```
 
-> **2.11 变化**：`EarlyStopping` 的类路径为 `mindspore.train.EarlyStopping(monitor='eval_loss', min_delta=0, patience=0, verbose=False, mode='auto', baseline=None, restore_best_weights=False)`。
+> **2.11 结论**：`EarlyStopping` 的类路径为 `mindspore.train.EarlyStopping`，签名与差异见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 > ⚠️ 待核实：`ms.EarlyStopping` 是否为顶层导出（2.11 只提供 `mindspore.train.EarlyStopping` 页面），使用前用 `hasattr(ms, "EarlyStopping")` 校验；`ms.ValAccMonitor` 同理。
 
 ## 3. 学习率与优化器

@@ -155,7 +155,7 @@ dataset = ds.MnistDataset(path, num_shards=rank_size, shard_id=rank_id)
 - 自定义训练循环需要手动聚合梯度：`grad_reducer = nn.DistributedGradReducer(optimizer.parameters)`，然后 `grads = grad_reducer(grads)`。
 - 使用 `ms.Model` 时无需 `DistributedGradReducer`。
 - 启动：`msrun --worker_num=8 --local_worker_num=8 net.py`（推荐）或 `mpirun -n 8 python net.py`。详见 [performance-tuning/references/distributed-training.md](../../performance-tuning/references/distributed-training.md)。
-- **2.11 变化**：`set_auto_parallel_context` 已标注"将在后续版本中废弃"，新工程推荐 `AutoParallel(net, parallel_mode="semi_auto")`（可链式 `dataset_strategy(...)`、`hsdp(...)`、`pipeline(...)`）；设备用 `ms.set_device()` 指定，且在 `init()` 之前调用。
+- **2.11 结论**：并行配置优先 `AutoParallel(net, parallel_mode="semi_auto")`，设备用 `ms.set_device()` 且在 `init()` 之前设置。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 ## 5. 混合精度改写
 

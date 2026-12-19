@@ -8,7 +8,7 @@
 | 导出静态图模型 | `ms.export(..., file_format="MINDIR")` | 交付给 Lite、跨平台部署 |
 | Lite 端侧/云侧推理 | `converter_lite` 转换 + `mindspore_lite` 加载 | 生产部署、异构设备 |
 
-> **2.11 变化**：`mindspore.export` 的 `file_format` 支持 `MINDIR`、`ONNX` 与 `AIR`，其中 **`AIR` 已弃用并将删除**（官方建议改用其他格式或 MindSpore Lite）；`@ms.jit` 修饰的函数也可导出 MINDIR（函数内不能包含类属性参与的计算），MINDIR 不支持带字典属性的算子导出。
+> **2.11 结论**：`file_format` 用 `MINDIR`/`ONNX`，`AIR` 已弃用将删除；`@ms.jit` 修饰的函数也可导出 MINDIR，但不能包含类属性参与的计算。差异全量见 [主 SKILL §2.1 版本差异总表](../../../SKILL.md#ver-diff)。
 
 ## 2. 框架内推理
 

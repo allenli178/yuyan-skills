@@ -22,7 +22,7 @@ author: YuYan
 3. **CANN 内置算子接入**：CANN 已提供 aclnn/aclop 算子时，直接用 `ops.Custom(func="aclnnXxx", func_type="aot")` 接入，不必自己写 kernel（接 CANN 内置算子需要 `reg_info`）。
 4. **Ascend C `func_type="aot"`**（昇腾）：追求极致性能、需要手工 tiling/流水时使用；动态图场景优先用 `ops.CustomOpBuilder`。
 
-> **2.11 变化**：`ops.Custom` 的 `func_type` 只支持 `aot` 与 `pyfunc`。2.4 时代用于 Hybrid DSL / AKG / TBE / AICPU / Julia 的 `hybrid`、`akg`、`tbe`、`aicpu`、`julia` 已不在 API 页的支持列表中。
+> **2.11 结论**：`func_type` 只支持 `aot` 与 `pyfunc`，旧的 `hybrid`/`akg`/`tbe`/`aicpu`/`julia` 已不在支持列表。差异全量见 [主 SKILL §2.1 版本差异总表](../../SKILL.md#ver-diff)。
 > ⚠️ 待核实：这些取值在 2.11 运行时是否仍被兼容（API 页写明 `func_type` 不在取值内会抛 `ValueError`），旧工程迁移前请在目标版本实测。
 
 > 自定义算子是实验性能力：`ops.Custom` 官方标注为实验性 API，行为可能随版本调整。生产使用前锁定版本并做回归。
@@ -35,7 +35,7 @@ author: YuYan
 | `pyfunc` | ❌ | ❌ | ✅ | Python 函数，仅调试/参照 |
 | `hybrid` / `akg` / `tbe` / `aicpu` / `julia` | — | — | — | 2.4 及更早可用，2.11 API 页已移除（见上节待核实项） |
 
-> **2.11 变化**：`aot` 的官方平台列表已明确为 `["GPU", "CPU", "Ascend"]`，不再有"API 页只说 GPU/CPU"的矛盾；`func_type` 的默认值由 `hybrid` 改为 `pyfunc`，因此**显式写 `func_type` 是必须的**。
+> **2.11 结论**：`aot` 的平台列表为 `["GPU", "CPU", "Ascend"]`，`func_type` 默认值由 `hybrid` 改为 `pyfunc`，**必须显式写 `func_type`**。差异全量见 [主 SKILL §2.1 版本差异总表](../../SKILL.md#ver-diff)。
 
 ## 4. Ascend C 算子开发工作流
 

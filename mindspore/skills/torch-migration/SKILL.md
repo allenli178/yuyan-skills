@@ -42,7 +42,7 @@ author: YuYan
 | 半自动脚本转换 | MindSpore Dev Toolkit 的 MindConverter 类工具 | 快速出初稿 | 生成代码质量不稳定，仍需手工修 |
 | ONNX 中转 | 从 ONNX 导入 | 省去结构改写 | 算子覆盖差、训练不可用 |
 
-> **2.11 变化**：官方映射表已把大量条目映射到 `mindspore.mint.*`（PyTorch-like API），并单独提供 mint 说明页。迁移时按"能用 mint 就用 mint，缺的再回退 `nn`/`ops`"的顺序，能显著减少参数名改写。
+> **2.11 结论**：官方映射表大量条目已指向 `mindspore.mint.*`，按"能用 mint 就用 mint，缺的再回退 `nn`/`ops`"迁移；差异全量见 [主 SKILL §2.1 版本差异总表](../../SKILL.md#ver-diff)。
 > mint 的已知缺口：`out`、`layout`、`memory_format`、`requires_grad`、部分 `inplace` 参数不支持。
 
 > ⚠️ 待核实：`mindconverter` 等半自动工具在 MindSpore 2.x 的维护状态与可用版本（1.x 时期能力较完整，2.x 请以 Dev Toolkit 文档为准）。
@@ -60,7 +60,7 @@ grep -rn "torch\.\|from torch\|F\." --include=*.py .
 按类别归类：张量操作、`nn` 层、损失、优化器、数据加载、分布式、混合精度、保存加载、编译/导出。**每一类都去映射表确认对应写法**（见 [api-mapping.md](./references/api-mapping.md)），并在 2.11 映射表中优先查 `mindspore.mint.*` 一栏。
 
 官方资料入口（2.11）：迁移指南 `tutorials/zh-CN/r2.11.0/model_migration/model_migration.html`；映射表 `docs/zh-CN/r2.11.0/note/api_mapping/pytorch_api_mapping.html`；mint 说明 `docs/zh-CN/r2.11.0/features/mint.html`。
-> **2.11 变化**：旧的 `docs/zh-CN/<版本>/migration_guide/overview.html` 在 2.11 已不再提供，改到 `tutorials/` 下。
+> **2.11 结论**：旧的 `migration_guide/overview.html` 已不提供，迁移指南移到 `tutorials/zh-CN/r2.11.0/model_migration/`。差异全量见 [主 SKILL §2.1 版本差异总表](../../SKILL.md#ver-diff)。
 
 ### 步骤 2：网络结构改写
 

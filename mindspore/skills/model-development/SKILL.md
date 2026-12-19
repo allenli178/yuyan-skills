@@ -52,7 +52,7 @@ ms.set_seed(1)
 
 - 调试阶段可临时切 `ms.PYNATIVE_MODE`；图模式写法约束见 [graph-mode-constraints.md](../../references/graph-mode-constraints.md)。
 - 环境与版本确认见 [environment-and-versions.md](../../references/environment-and-versions.md)。
-- **2.11 变化**：`set_context(device_target=..., device_id=...)` 仍可用但已弃用，改用 `ms.set_device()`。
+- **2.11 结论**：设备与卡号用 `ms.set_device()`，`set_context(device_target=..., device_id=...)` 已弃用。差异全量见 [主 SKILL §2.1 版本差异总表](../../SKILL.md#ver-diff)。
 
 ### 步骤 2：构建数据管道
 
@@ -129,7 +129,7 @@ model.train(epoch=10, train_dataset=dataset,
 acc = model.eval(eval_dataset, dataset_sink_mode=False)
 ```
 
-> **2.11 变化**：`Model` 新增 `fit(epoch, train_dataset, valid_dataset=None, valid_frequency=1, callbacks=None, dataset_sink_mode=False, valid_dataset_sink_mode=False, sink_size=-1, initial_epoch=0)` 做"边训练边推理"，`EarlyStopping` 的监控指标依赖该路径：
+> **2.11 结论**：`Model` 新增 `fit(...)` 做"边训练边推理"，`EarlyStopping` 的 `eval_loss` 监控依赖该路径。签名与差异见 [主 SKILL §2.1 版本差异总表](../../SKILL.md#ver-diff)。
 
 ```python
 model.fit(epoch=10, train_dataset=dataset, valid_dataset=eval_dataset,
@@ -167,7 +167,7 @@ ms.export(net, ms.Tensor(np.ones([1, 3, 224, 224], np.float32)),
 
 MINDIR → Lite、`converter_lite` 参数、动态 shape 导出限制见 [inference-and-export.md](./references/inference-and-export.md)。
 
-> **2.11 变化**：`ms.export` 支持的 `file_format` 为 `AIR`（已弃用，将删除）、`ONNX`、`MINDIR`；`@ms.jit` 修饰的函数也可导出 MINDIR（但函数内不能包含类属性参与的计算）。
+> **2.11 结论**：导出用 `MINDIR`/`ONNX`，`AIR` 已弃用将删除；`@ms.jit` 函数也可导出 MINDIR。差异全量见 [主 SKILL §2.1 版本差异总表](../../SKILL.md#ver-diff)。
 
 ## 5. 常见错误与处理
 
