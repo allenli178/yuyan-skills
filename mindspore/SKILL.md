@@ -13,7 +13,8 @@ author: YuYan
 
 **适用**
 
-- 用 MindSpore 2.11.0（兼容 2.x 写法）编写训练/推理代码：`nn.Cell`、`mindspore.dataset`、`value_and_grad`、`Model` 高阶接口、断点续训、导出 MINDIR / Lite 推理。
+- 用 MindSpore 2.11.0（兼容 2.x 写法）编写训练/推理代码：`nn.Cell`、`value_and_grad`、`Model` 高阶接口、断点续训、导出 MINDIR / Lite 推理。
+- 构建数据处理管道：数据集加载、变换增强、采样器、batch 组装、分布式分片与数据侧性能优化（`mindspore.dataset`）。
 - 在昇腾（Ascend）平台上开发自定义算子：Ascend C kernel、算子原型 JSON、`msopgen` 工程、`ops.Custom` 调用、编译部署与报错定位。
 - 把 PyTorch 模型/训练脚本迁移到 MindSpore：模块与 API 映射、训练循环改写、权重转换、数值对齐。
 - 性能调优与分布式：图模式与 `jit_level`、图算融合、自动混合精度与 loss scale、Profiler 采集分析、内存优化、数据并行 / 半自动并行 / 自动并行、`msrun` 与 `mpirun` 启动。
@@ -59,7 +60,8 @@ author: YuYan
 
 | 用户意图 / 关键词 | 子技能 | 入口 | 典型交付物 |
 |---|---|---|---|
-| 写训练脚本、定义网络、搭数据管道、训练/评估/推理、保存加载 ckpt、导出 MINDIR | `mindspore-model-development` | [skills/model-development/SKILL.md](./skills/model-development/SKILL.md) | 可运行的 `train.py`、dataset 管道、ckpt 读写与导出命令 |
+| 写训练脚本、定义网络、训练/评估/推理、保存加载 ckpt、导出 MINDIR | `mindspore-model-development` | [skills/model-development/SKILL.md](./skills/model-development/SKILL.md) | 可运行的 `train.py`、ckpt 读写与导出命令 |
+| 搭数据管道、写 Dataset/GeneratorDataset、数据增强、采样器、batch 组装、多卡分片、数据加载慢 | `mindspore-data-processing` | [skills/data-processing/SKILL.md](./skills/data-processing/SKILL.md) | 可运行的 `create_dataset()`、变换/采样配置、数据侧吞吐结论 |
 | 内置算子不够用、写 Ascend C kernel、`msopgen`、算子原型 JSON、`ops.Custom`、自定义算子报错 | `mindspore-custom-operator` | [skills/custom-operator/SKILL.md](./skills/custom-operator/SKILL.md) | 算子工程骨架、kernel/host 实现、编译部署与调用代码、排错结论 |
 | 从 PyTorch 迁移、torch 代码改写、`torch.nn` 对应什么、权重转换、精度对不齐 | `mindspore-torch-migration` | [skills/torch-migration/SKILL.md](./skills/torch-migration/SKILL.md) | 逐模块改写方案、API 映射表、权重转换脚本、数值对齐报告 |
 | 训练慢、吞吐低、显存/内存不够、多卡跑不起来、混合精度、图模式、Profiler、并行策略 | `mindspore-performance-tuning` | [skills/performance-tuning/SKILL.md](./skills/performance-tuning/SKILL.md) | 瓶颈定位结论、调优参数组合、并行改造代码、启动命令 |
@@ -68,9 +70,10 @@ author: YuYan
 
 1. 出现 `torch`/`pytorch` 且目标是 MindSpore → 迁移技能；若同时要求提速，迁移完成后再进性能技能。
 2. 出现"算子""kernel""Ascend C""msopgen" → 自定义算子技能。
-3. 只描述"模型 + 训练流程"→ 模型开发技能。
-4. 已能跑通但"慢/爆内存/多卡异常" → 性能调优技能。
-5. 从零建项目时，先用模型开发技能跑通单卡单 step，再按需叠加算子/迁移/性能技能。
+3. 只涉及"数据集/DataLoader/数据增强/sampler/batch 组装/数据加载慢" → 数据处理技能。
+4. 只描述"模型 + 训练流程"→ 模型开发技能。
+5. 已能跑通但"慢/爆内存/多卡异常" → 性能调优技能。
+6. 从零建项目时，先用模型开发技能跑通单卡单 step，再按需叠加数据处理/算子/迁移/性能技能。
 
 ## 4. 跨子技能通用约定
 
@@ -89,6 +92,7 @@ author: YuYan
 | [environment-and-versions.md](./references/environment-and-versions.md) | 安装方式、版本配套、环境变量、冒烟验证、常见安装报错 |
 | [graph-mode-constraints.md](./references/graph-mode-constraints.md) | 图模式 / PyNative 差异、`construct` 写法禁忌、`@ms.jit` 用法 |
 | [doc-sources.md](./references/doc-sources.md) | 官方文档/样例索引，以及全局"待核实"清单 |
+| [skills/data-processing/SKILL.md](./skills/data-processing/SKILL.md) | 数据加载、transform、sampler、batch 组装、数据侧性能与多卡分片 |
 | [skills/torch-migration/references/api-mapping.md](./skills/torch-migration/references/api-mapping.md) | PyTorch ↔ MindSpore API 映射总表（迁移与日常开发均可查） |
 
 ## 6. 典型组合场景
@@ -96,8 +100,9 @@ author: YuYan
 **场景 A：PyTorch 模型迁到昇腾并提速**
 
 1. `torch-migration`：模块/API 映射 → 训练循环改写 → 权重转换 → 单步数值对齐。
-2. `model-development`：补齐 MindSpore 数据管道、ckpt 管理、导出。
-3. `performance-tuning`：图模式 + 混合精度 → Profiler 定位 → 多卡并行。
+2. `data-processing`：数据管道与多卡分片（可复用原 DataLoader 的切分语义）。
+3. `model-development`：ckpt 管理、导出与训练闭环。
+4. `performance-tuning`：图模式 + 混合精度 → Profiler 定位 → 多卡并行。
 
 **场景 B：内置算子性能不满足，需要自定义算子**
 

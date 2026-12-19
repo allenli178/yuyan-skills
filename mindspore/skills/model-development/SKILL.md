@@ -18,12 +18,12 @@ author: YuYan
 **适用**
 
 - 从零编写 `nn.Cell` 网络与 `construct` 前向。
-- 使用 `mindspore.dataset` 构建数据管道（内置数据集 / 自定义 Dataset / 数据增强）。
 - 选择 `value_and_grad` 函数式训练或 `ms.Model` 高阶训练。
 - 训练中保存/加载 ckpt、断点续训、导出 MINDIR 与 Lite 推理。
 
 **不适用**
 
+- 数据集加载、变换、采样器、batch 组装与数据侧调优 → [data-processing](../data-processing/SKILL.md)。
 - 需要自定义算子 → [custom-operator](../custom-operator/SKILL.md)。
 - 需要多卡/混合精度/性能调优 → [performance-tuning](../performance-tuning/SKILL.md)。
 - 从 PyTorch 平移代码 → [torch-migration](../torch-migration/SKILL.md)。
@@ -56,24 +56,7 @@ ms.set_seed(1)
 
 ### 步骤 2：构建数据管道
 
-```python
-import mindspore.dataset as ds
-from mindspore.dataset import vision, transforms
-
-dataset = ds.ImageFolderDataset("./data/train", shuffle=True, num_parallel_workers=8)
-dataset = dataset.map(
-    operations=[vision.Decode(), vision.Resize((224, 224)),
-                vision.Rescale(1.0 / 255.0, 0.0),
-                vision.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)),
-                vision.HWC2CHW()],
-    input_columns="image",
-    num_parallel_workers=8,
-)
-dataset = dataset.map(operations=transforms.TypeCast(ms.int32), input_columns="label")
-dataset = dataset.batch(32, drop_remainder=True)
-```
-
-自定义数据源用 `ds.GeneratorDataset`；管道细节（列名、并行度、prefetch、`per_batch_map`）见 [data-pipeline.md](./references/data-pipeline.md)。
+数据加载、变换、采样器、batch 组装、多卡分片与数据侧性能统一由 [data-processing](../data-processing/SKILL.md) 子技能负责，本子技能不展开。
 
 ### 步骤 3：定义网络
 
@@ -232,5 +215,6 @@ MINDIR → Lite、`converter_lite` 参数、动态 shape 导出限制见 [infere
 ## 8. 参考文件
 
 - [training-and-evaluation.md](./references/training-and-evaluation.md)：训练闭环两种写法、回调、指标、断点续训、日志。
-- [data-pipeline.md](./references/data-pipeline.md)：`GeneratorDataset`、map/batch/repeat、多进程与 prefetch、自定义 Dataset。
 - [inference-and-export.md](./references/inference-and-export.md)：ckpt/MINDIR 导出、Lite 转换与推理、动态 shape 处理。
+
+数据管道相关内容已迁移到 [data-processing](../data-processing/SKILL.md)。

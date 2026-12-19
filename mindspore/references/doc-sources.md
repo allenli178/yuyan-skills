@@ -19,6 +19,13 @@ MindSpore 官网文档路径形如 `https://www.mindspore.cn/docs/zh-CN/<版本>
 | 模型迁移指南 | https://www.mindspore.cn/tutorials/zh-CN/r2.11.0/model_migration/model_migration.html |
 | PyTorch 与 MindSpore API 映射表 | https://www.mindspore.cn/docs/zh-CN/r2.11.0/note/api_mapping/pytorch_api_mapping.html |
 | mint（PyTorch-like）API 说明 | https://www.mindspore.cn/docs/zh-CN/r2.11.0/features/mint.html |
+| 数据处理概述（Pipeline / 轻量化模式） | https://www.mindspore.cn/tutorials/zh-CN/r2.11.0/dataset/overview.html |
+| 数据加载与采样（含各类 Sampler） | https://www.mindspore.cn/tutorials/zh-CN/r2.11.0/dataset/sampler.html |
+| 数据处理性能优化 | https://www.mindspore.cn/tutorials/zh-CN/r2.11.0/dataset/optimize.html |
+| 单节点数据缓存 | https://www.mindspore.cn/tutorials/zh-CN/r2.11.0/dataset/cache.html |
+| 数据变换 API（vision/text/audio/transforms） | https://www.mindspore.cn/docs/zh-CN/r2.11.0/api_python/mindspore.dataset.transforms.html |
+| API：`mindspore.dataset.GeneratorDataset` | https://www.mindspore.cn/docs/zh-CN/r2.11.0/api_python/dataset/mindspore.dataset.GeneratorDataset.html |
+| API：`mindspore.dataset.DatasetCache` | https://www.mindspore.cn/docs/zh-CN/r2.11.0/api_python/dataset/mindspore.dataset.DatasetCache.html |
 | 自定义算子（总览） | https://www.mindspore.cn/tutorials/zh-CN/r2.11.0/custom_program/op_custom.html |
 | AOT 自定义算子（Ascend C，昇腾） | https://www.mindspore.cn/tutorials/zh-CN/r2.11.0/custom_program/operation/op_custom_ascendc.html |
 | AOT 自定义算子（CPU/GPU） | https://www.mindspore.cn/tutorials/zh-CN/r2.11.0/custom_program/operation/op_custom_aot.html |
@@ -101,6 +108,16 @@ MindSpore 官网文档路径形如 `https://www.mindspore.cn/docs/zh-CN/<版本>
 | `mindspore.runtime.set_memory(init_size="2GB", increase_size="2GB", max_size="1024GB", optimize_level="O0", huge_page_reserve_size="0GB")` | `runtime.set_memory` |
 | 2.11 映射表已把大量 API 映射到 `mindspore.mint.*`（PyTorch-like）；mint 不支持的参数含 `out`/`layout`/`memory_format`/`requires_grad` | 映射表、mint 说明 |
 | 内存/通信相关环境变量：`MS_ALLOC_CONF`、`MS_ENABLE_THM`（HCCL watchdog）、`MS_DEV_GRAPH_KERNEL_FLAGS`、`MS_COMPILER_CACHE_ENABLE/PATH`、`MS_DEV_SAVE_GRAPHS(_PATH)`、`MS_PROFILER_OPTIONS` | 环境变量清单 |
+| 数据处理分两类模式：Pipeline 模式（并发流水线，用于训练）与轻量化模式（直接对单条数据调用变换） | 数据处理概述 |
+| 加载接口常用参数：`columns_list`（默认 None）、`num_parallel_workers`（默认 8）、`shuffle`（默认 True）、`num_shards`/`shard_id`（默认 None 不分片） | 数据处理概述 |
+| `GeneratorDataset` 支持三种数据源：可随机访问对象（`__getitem__`+`__len__`）、可迭代对象（`__iter__`）、生成器函数；多进程参数 `python_multiprocessing`（默认 True）、`num_parallel_workers`（默认 1）、`max_rowsize` | 数据加载与采样、数据处理性能优化 |
+| 采样器：`RandomSampler`、`WeightedRandomSampler`、`SubsetRandomSampler`、`PKSampler`、`DistributedSampler`；支持继承 `ds.Sampler` 实现 `__iter__`，或提供 `__getitem__`/`__len__` 的自定义采样器 | 数据加载与采样 |
+| `DistributedSampler(num_shards=4, shard_id=0, shuffle=False)` 按索引取模分片，等价于加载接口的 `num_shards`/`shard_id` | 数据加载与采样 |
+| 数据加载优化顺序：优先内置加载接口 → 自定义格式先转 MindRecord 再用 `MindDataset` → 算法验证用 `GeneratorDataset`；再调 `num_parallel_workers`、`python_multiprocessing`、`max_rowsize` | 数据处理性能优化 |
+| 多进程内存放大：`python_multiprocessing=True` + `num_parallel_workers>1` 时子进程 Copy-On-Write 继承成员变量，内存约为 `(子进程数+1)×父进程`；应精简 `__init__` 或改多线程 | 数据处理性能优化 |
+| 数据增强优化：`map` 的 `num_parallel_workers`（默认 8）、`export OPTIMIZE=true` 启用融合算子、`Compose` 合并多个变换降低 CPU 竞争 | 数据处理性能优化 |
+| 缓存服务：`dataset-cache --start` / `-g` / `--list_sessions` / `--destroy_session` / `--stop`；`ds.DatasetCache(session_id, size=0, spilling=False, num_connections=12)`，可挂在加载接口或 `.map(..., cache=...)`；仅支持单节点、仅 Linux | 单节点数据缓存 |
+| 2.11 `mindspore.dataset` 常用接口（`*Dataset`、`GeneratorDataset`、`map`、`batch`、`create_*_iterator`）未见破坏性变更；变化集中在运行上下文（`ms.set_device`） | 数据处理概述 + 各 API 页 |
 
 ## 3. 待核实清单
 
@@ -135,6 +152,12 @@ MindSpore 官网文档路径形如 `https://www.mindspore.cn/docs/zh-CN/<版本>
 | 25 | `ops.norm` 的关键字名（`ord`/`p`） | `skills/torch-migration/references/api-mapping.md` | `mindspore.ops.norm` 页 |
 | 26 | `nn.MultiheadAttention` 在 2.11 的可用性与参数名 | `skills/torch-migration/references/api-mapping.md` | `mindspore.nn` API 页 |
 | 27 | 手动 all_reduce 的推荐入口（`ops.AllReduce` / mint.distributed / comm_func） | `skills/torch-migration/references/api-mapping.md` | 通信 API 页 + 实测 |
+| 28 | `ds.config` 全局配置接口（`set_prefetch_size`/`set_num_parallel_workers`/`set_numa_enable` 等）在 2.11 的名称与默认值 | `skills/data-processing/references/distributed-and-cache.md` | `mindspore.dataset.config` API 页 |
+| 29 | `SubsetSampler`/`SequentialSampler` 在 2.11 的可用性与参数 | `skills/data-processing/references/sampler-and-batching.md` | `mindspore.dataset.loading` 采样器 API 列表 |
+| 30 | `bucket_by_sequence_length` 的 2.11 参数名与 `pad_info` 取值格式 | `skills/data-processing/references/sampler-and-batching.md` | `mindspore.dataset.Dataset.bucket_by_sequence_length` API 页 |
+| 31 | `GeneratorDataset` 的 `max_rowsize` 单位与默认值 | `skills/data-processing/references/data-pipeline.md` | `mindspore.dataset.GeneratorDataset` API 页 |
+| 32 | 自动数据增强（`dataset/augment`）与"自动调优"类能力在 2.11 的入口与可用性 | `skills/data-processing/SKILL.md` | `dataset/augment.html` + Release Notes |
+| 33 | 多卡数据分片与 `dataset_sink_mode` 组合时"每卡 batch 数必须一致"的具体校验方式 | `skills/data-processing/references/distributed-and-cache.md` | `Model.train` 文档 + 实测 |
 
 ## 4. 内容更新约定
 

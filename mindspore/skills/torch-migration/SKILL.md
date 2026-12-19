@@ -148,7 +148,7 @@ def train_step(data, label):
 | `collate_fn` | `dataset.batch(..., per_batch_map=...)` 或在 Dataset 内处理 |
 | `transforms.Compose` | `ds.vision.*` / `ds.transforms.*` 组成的 `operations` 列表 |
 
-注意：MindSpore 数据管道默认由 C++ 侧执行，`map` 中的操作尽量用内置 transform；纯 Python 逻辑需要 `python_multiprocessing=True`。细节见 [model-development/references/data-pipeline.md](../model-development/references/data-pipeline.md)。
+注意：MindSpore 数据管道默认由 C++ 侧执行，`map` 中的操作尽量用内置 transform；纯 Python 逻辑需要 `python_multiprocessing=True`。细节见 [data-processing](../data-processing/SKILL.md)。
 
 ### 步骤 6：权重转换
 
