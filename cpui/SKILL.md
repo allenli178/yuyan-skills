@@ -1,6 +1,7 @@
 ---
 name: cpui
-description: CPUI 0.4.3 原生 Rust 桌面 GUI 框架开发总入口与子技能路由（DEEIX-AI/cpui，纯 CPU 渲染、立即模式、链式 builder API）。包含十个子技能：cpui-app-fundamentals（App/run/Options、帧模型、状态归属、重绘调度、后台线程与 Waker）、cpui-widgets-forms（40+ 组件、Response 交互结果、值绑定、表单校验、rich_text）、cpui-layout（row/column/flow/grid/scroll、尺寸与间距规则、对齐与溢出）、cpui-theme-i18n（Theme 令牌、深浅色、字体密度圆角动效、Fluent 国际化）、cpui-data-collections（key 身份、虚拟列表、表格、树、筛选、拖拽排序与拖放）、cpui-overlays-actions（弹出层/对话框/菜单/Toast/Tooltip、actions! 动作与快捷键）、cpui-windows-desktop（多窗口、无窗口后台运行、文件对话框、剪贴板、cpui-desktop、cpui-notify、平台限制）、cpui-custom-ui（自定义组件、Widget trait、canvas/Painter 自绘、动画、无障碍与输入法）、cpui-testing（cpui-test 测试台、Harness 模拟输入、快照、Offscreen 离屏渲染）、cpui-delivery（cargo-packager 打包、签名公证、移动端工程、性能预算、版本策略与升级）。当用户提到 CPUI、DEEIX cpui、Rust 桌面/GUI/原生界面、纯 CPU 渲染 GUI、立即模式 Rust UI、cpui crate、`ui.button()`/`App for`/`cpui::run` 写法时使用。
+description: >-
+  CPUI 0.4.3 原生 Rust 桌面 GUI 框架的单一技能入口与主题参考索引（DEEIX-AI/cpui，纯 CPU 渲染、立即模式、链式 builder API）。references/ 下按 10 个主题组织完整工作流与代码模板：应用骨架与帧模型、组件表单、布局、主题与国际化、数据集合与拖放、弹层动作与快捷键、窗口与桌面集成、自绘与无障碍、cpui-test 测试、打包分发与性能升级。当用户提到 CPUI、DEEIX cpui、Rust 桌面/GUI/原生界面、纯 CPU 渲染 GUI、立即模式 Rust UI、cpui crate、`ui.button()`/`App for`/`cpui::run` 写法时使用。
 version: 1.0.0
 author: YuYan
 license: MIT (完整条款见仓库根 LICENSE.md)
@@ -8,7 +9,7 @@ license: MIT (完整条款见仓库根 LICENSE.md)
 
 # CPUI 0.4.3 开发技能
 
-本技能是 CPUI 相关任务的统一入口：先判定用户意图，再路由到对应的原子子技能（`skills/` 下），最后按子技能的工作流产出可编译的 Rust 代码、配置与验证方法。
+本技能采用**单一技能结构**：没有 `skills/` 子技能目录。本文件负责意图识别、执行流程与参考索引；可复制的工作流、代码模板、参数表与平台细节按主题沉淀在 [references/](./references/) 下的 13 篇文档中（3 篇共享参考 + 10 篇主题参考）。处理任务时先在第 4 节判定主题，再加载对应主题文档，不要凭记忆编造未核对的方法签名。
 
 ## 1. CPUI 是什么
 
@@ -52,41 +53,51 @@ CPUI 是 DEEIX-AI 开源的**原生 Rust 桌面应用框架**（仓库 <https://
 - 生态 crate：`cpui`（框架）、`cpui-render`（CPU 渲染层，通常不直接依赖）、`cpui-icons`（零依赖图标数据包，可用于任意渲染器）、`cpui-test`（无头测试）、`cpui-desktop`（单实例、全局快捷键、托盘图标）、`cpui-notify`（系统通知）。各 crate 的发布与版本同步情况见 [ecosystem-and-versioning.md](./references/ecosystem-and-versioning.md) 与其中的待核实项。
 - 方法级签名与完整参数以 `cargo doc -p cpui --open`（或 docs.rs）为最终准；本技能覆盖官方指南出现的 API 与用法，未逐一核对 rustdoc 的部分在 [doc-sources.md](./references/doc-sources.md) 登记。
 
-## 4. 意图识别与子技能路由
+## 4. 执行流程与主题索引
 
-按下表判定主意图；一个问题可能命中多个子技能，按"主意图先行、关联技能补充"的顺序处理。
+### 4.1 标准流程
 
-| 用户意图 / 关键词 | 子技能 | 入口 | 典型交付物 |
-|---|---|---|---|
-| 新建 CPUI 项目、`App`/`fn ui`/`cpui::run`、窗口选项、界面为什么不刷新、帧执行两次、后台线程更新 UI、`Waker` | `cpui-app-fundamentals` | [skills/app-fundamentals/SKILL.md](./skills/app-fundamentals/SKILL.md) | 可编译的最小应用、状态与重绘方案、后台任务通道 |
-| 按钮/输入框/复选框/滑块/下拉/日期等组件怎么写、`clicked()`/`changed()` 等结果、表单校验、富文本链接标签 | `cpui-widgets-forms` | [skills/widgets-forms/SKILL.md](./skills/widgets-forms/SKILL.md) | 组件代码片段、`&mut` 绑定与校验逻辑 |
-| 布局错乱、居中/填满/间距、`column`/`row`/`grid`/`flow`/`scroll`、溢出与滚动、尺寸语义 | `cpui-layout` | [skills/layout/SKILL.md](./skills/layout/SKILL.md) | 布局结构代码、尺寸/对齐修正 |
-| 配色/深色模式/主题令牌/字体/圆角密度/动画风格、中文等多语言、`t!`/Fluent/RTL | `cpui-theme-i18n` | [skills/theme-i18n/SKILL.md](./skills/theme-i18n/SKILL.md) | `Theme`/`Style` 配置、语言资源与切换方案 |
-| 列表 key、虚拟列表、十万行、表格排序多选、树、筛选搜索、拖拽排序、文件拖放 | `cpui-data-collections` | [skills/data-collections/SKILL.md](./skills/data-collections/SKILL.md) | 数据模型 + 虚拟列表/表格/拖拽代码 |
-| 对话框/弹窗/抽屉/右键菜单/下拉/Toast/气泡提示、菜单栏、快捷键、`actions!`/`Keymap` | `cpui-overlays-actions` | [skills/overlays-actions/SKILL.md](./skills/overlays-actions/SKILL.md) | 弹层与菜单代码、动作与键位映射 |
-| 多窗口、托盘、全局快捷键、单实例、系统通知、文件打开/保存对话框、剪贴板、无窗口后台运行、iOS/Android 限制 | `cpui-windows-desktop` | [skills/windows-desktop/SKILL.md](./skills/windows-desktop/SKILL.md) | 多窗口/桌面集成代码、平台限制说明 |
-| 自定义组件、实现 `Widget` trait、`canvas`/`Painter` 绘制、`custom_area`、`App::paint`、自绘动画、自绘控件的无障碍/输入法 | `cpui-custom-ui` | [skills/custom-ui/SKILL.md](./skills/custom-ui/SKILL.md) | 可复用组件、自绘代码与动画 |
-| 单元/集成测试 CPUI 界面、模拟点击输入、断言文本/无障碍树、截图对比、`Offscreen` 离屏渲染、CI 无头测试 | `cpui-testing` | [skills/testing/SKILL.md](./skills/testing/SKILL.md) | `cpui-test` 测试用例、离屏渲染/快照方案 |
-| 打包 dmg/exe/msi/deb/AppImage、签名公证、Android APK/AAB、iOS 工程、性能预算、升级 0.x 版本 | `cpui-delivery` | [skills/delivery/SKILL.md](./skills/delivery/SKILL.md) | packager 配置、签名/打包命令、升级与核查清单 |
+1. **确认基线与平台**：核对 CPUI 版本（默认 0.4.3）、Rust ≥ 1.89、目标桌面/移动平台与所需 feature；涉及 WASM、iOS、Android 时主动说明支持状态。
+2. **判定主题并加载参考**：按下表确定主主题；跨主题任务按“主主题先行、关联主题补充”加载对应 `references/<topic>.md`。
+3. **建立正确心智模型**：涉及帧刷新、状态归属、后台线程时先读 [core-concepts.md](./references/core-concepts.md)，避免把立即模式写成保留模式或在 `ui` 中阻塞。
+4. **按主题工作流实现**：优先使用内置组件与组合；复制参考文档中的代码骨架后，按实际需求替换状态、标识、错误处理与平台配置。
+5. **验证**：至少给出 `cargo run` 人工验证路径；交互密集或需回归的功能补 `cpui-test`；发布任务执行主题文档中的打包/签名/清单检查。
+6. **处理不确定 API**：若参考文档中标注待核实，先查 rustdoc/上游示例；无法当场核实的内容保留显式标注，并确认 [doc-sources.md](./references/doc-sources.md) 第 3 节有登记，禁止臆造方法名。
+7. **交付说明**：列出改动/新增文件、运行或测试命令、平台限制与待核实项。
 
-**快速判定规则**
+### 4.2 主题索引
 
-1. 还没有可运行窗口、问执行模型/状态/刷新 → `app-fundamentals`，其他子技能都建立在它之上。
-2. 单个组件或表单交互怎么写 → `widgets-forms`；组件在空间上怎么摆 → `layout`；长列表/表格/树/拖拽 → `data-collections`。
-3. 浮在界面之上的层（对话框、菜单、Toast、Tooltip）与快捷键动作 → `overlays-actions`。
-4. 涉及操作系统能力（多窗口、通知、托盘、文件对话框、剪贴板、打包、移动端）→ `windows-desktop` 或 `delivery`（打包发布归 delivery）。
-5. 内置组件满足不了、要自己画或封装组件 → `custom-ui`；要自动化验证 → `testing`。
-6. 从零交付一个应用：先 `app-fundamentals` 跑通窗口，再按界面需要叠加 widgets-forms/layout，数据密集加 data-collections，最后用 testing 与 delivery 收口。
+| 用户意图 / 关键词 | 加载的主题参考 | 主要内容与典型交付物 |
+|---|---|---|
+| 新建 CPUI 项目、`App`/`fn ui`/`cpui::run`、窗口选项、界面为什么不刷新、帧执行两次、后台线程更新 UI、`Waker` | [app-fundamentals.md](./references/app-fundamentals.md) | 可编译最小应用、帧模型与重绘方案、`Options`/`AppControl`、后台通道与消息泵 |
+| 按钮/输入框/复选框/滑块/下拉/日期等组件怎么写、`clicked()`/`changed()` 等结果、表单校验、富文本链接标签 | [widgets-forms.md](./references/widgets-forms.md) | 40+ 组件分类速查、`Response`、`&mut` 绑定、校验与富文本片段 |
+| 布局错乱、居中/填满/间距、`column`/`row`/`grid`/`flow`/`scroll`、溢出与滚动、尺寸语义 | [layout.md](./references/layout.md) | 容器/尺寸/间距/对齐速查、常见页面骨架与溢出修正 |
+| 配色/深色模式/主题令牌/字体/圆角密度/动画风格、中文等多语言、`t!`/Fluent/RTL | [theme-i18n.md](./references/theme-i18n.md) | `Theme`/`Style` 配置、外观/字体/动效、Fluent 资源与语言切换 |
+| 列表 key、虚拟列表、十万行、表格排序多选、树、筛选搜索、拖拽排序、文件拖放 | [data-collections.md](./references/data-collections.md) | 数据模型、稳定身份、虚拟 `list`/`table`/`tree`、筛选排序与拖放 |
+| 对话框/弹窗/抽屉/右键菜单/下拉/Toast/气泡提示、菜单栏、快捷键、`actions!`/`Keymap` | [overlays-actions.md](./references/overlays-actions.md) | 浮层选型与代码、菜单/Toast/Tooltip、动作命令与键位映射 |
+| 多窗口、托盘、全局快捷键、单实例、系统通知、文件打开/保存对话框、剪贴板、无窗口后台运行、iOS/Android 限制 | [windows-desktop.md](./references/windows-desktop.md) | 多窗口/后台驻留、OS 集成、`cpui-desktop`/`cpui-notify` 与平台降级 |
+| 自定义组件、实现 `Widget` trait、`canvas`/`Painter` 绘制、`custom_area`、`App::paint`、自绘动画、无障碍/输入法 | [custom-ui.md](./references/custom-ui.md) | 函数/`Widget` 复用、自绘图表、本地状态、动画与 AccessKit 标注 |
+| 单元/集成测试 CPUI 界面、模拟点击输入、断言文本/无障碍树、截图对比、`Offscreen` 离屏渲染、CI 无头测试 | [testing.md](./references/testing.md) | `cpui-test` Harness/Setup/Role、输入与虚拟时钟、快照、低层 Context 驱动 |
+| 打包 dmg/exe/msi/deb/AppImage、签名公证、Android APK/AAB、iOS 工程、性能预算、升级 0.x 版本 | [delivery.md](./references/delivery.md) | cargo-packager 配置、签名/打包命令、移动工程、性能诊断与发布清单 |
 
-## 5. 共享参考（跨子技能复用）
+### 4.3 快速判定规则
+
+1. 还没有可运行窗口、问执行模型/状态/刷新 → 先读 [app-fundamentals.md](./references/app-fundamentals.md)，其他主题都建立在它之上。
+2. 单个组件或表单交互怎么写 → [widgets-forms.md](./references/widgets-forms.md)；组件在空间上怎么摆 → [layout.md](./references/layout.md)；长列表/表格/树/拖拽 → [data-collections.md](./references/data-collections.md)。
+3. 浮在界面之上的层（对话框、菜单、Toast、Tooltip）与快捷键动作 → [overlays-actions.md](./references/overlays-actions.md)。
+4. 涉及操作系统能力（多窗口、通知、托盘、文件对话框、剪贴板）→ [windows-desktop.md](./references/windows-desktop.md)；打包发布、签名公证、移动端工程与性能 → [delivery.md](./references/delivery.md)。
+5. 内置组件满足不了、要自己画或封装组件 → [custom-ui.md](./references/custom-ui.md)；要自动化验证 → [testing.md](./references/testing.md)。
+6. 从零交付一个应用：先用 app-fundamentals 跑通窗口，再按界面需要叠加 widgets-forms/layout，数据密集加 data-collections，最后用 testing 与 delivery 收口。
+
+## 5. 共享参考
 
 | 参考 | 用途 |
 |---|---|
 | [references/core-concepts.md](./references/core-concepts.md) | 立即模式帧模型、`App`/`Ui`/`Response` 关系、状态所有权、组件身份与 key、链式 API 与六条接口原则、常见心智误区 |
 | [references/ecosystem-and-versioning.md](./references/ecosystem-and-versioning.md) | 版本基线、crate 生态与 feature、平台矩阵、上游许可与资料地图、0.x 版本策略要点 |
-| [references/doc-sources.md](./references/doc-sources.md) | 官方资料入口、已核对条目、待核实清单（所有子技能的待核实标注均在此登记） |
+| [references/doc-sources.md](./references/doc-sources.md) | 官方资料入口、已核对条目、待核实清单（所有主题参考的待核实标注均在此登记） |
 
-## 6. 跨子技能通用约定
+## 6. 跨主题通用约定
 
 1. **先确认版本与平台**：确认 `cpui` 版本（基线 0.4.3）、Rust 工具链（≥1.89）、目标桌面平台；涉及移动端/WASM 时主动说明实验性或非支持状态。
 2. **遵守立即模式三条更新规则**：状态归应用所有（组件以 `&mut` 写入）；只在输入/布局变化/动画/延时到期时重绘，空闲不绘制；一帧内 `ui` 可能运行两次，交互结果只在第一次返回——事件处理代码放 `if` 内，不要在 `ui` 闭包中做与交互无关的计数/累加。
@@ -94,32 +105,32 @@ CPUI 是 DEEIX-AI 开源的**原生 Rust 桌面应用框架**（仓库 <https://
 4. **链式声明一条语句完成**：组件在放入界面前一直借用 `ui`，不要把未完成的 builder 存到跨语句变量；只声明组件的闭包必须写成语句块（`|ui| { ui.text("…"); }`），不能返回借用自身参数的组件。
 5. **列表/增删数据必须给 key**：条目会增删或重排时用 `ui.key(id, |ui| …)` 或 `list.key(…)`，让焦点、展开与组件身份跟随数据而非位置。
 6. **代码必须可编译可运行**：给完整片段时包含 `use cpui::{…}` 与 `main`，标注所需 feature（如 `i18n`）与平台；伪代码显式标注。
-7. **事实可回溯**：API、默认值、性能数字、平台版本均以 doc-sources 登记的官方页面为准；无法从资料确认的写法，在正文按 doc-sources 第 3 节规定的实质性待核实标注格式（警示符号 + 冒号 + 具体条目）行内标注并登记到该节，禁止臆造参数或方法名。
+7. **事实可回溯**：API、默认值、性能数字、平台版本均以 doc-sources 登记的官方页面为准；无法从资料确认的写法，在主题参考中按 doc-sources 第 3 节规定的实质性待核实标注格式（警示符号 + 冒号 + 具体条目）标注并登记到该节，禁止臆造参数或方法名。
 8. **最小改动**：回答改造类问题时优先调整状态归属与组件组合，不重写应用结构；涉及 0.x 升级时先查上游 CHANGELOG 的 Breaking 条目。
 
 ## 7. 典型组合场景
 
 **场景 A：从零写一个桌面小工具（如计数器/设置面板）**
 
-1. `app-fundamentals`：`Cargo.toml` + `App` + `cpui::run` 骨架，状态字段与 `&mut` 绑定。
-2. `widgets-forms`：按钮、输入框、复选框、`field`/表单校验。
-3. `layout`：`column().p(24).gap(12)`、`card`、`scroll` 组织界面。
-4. `theme-i18n`（可选）：跟随系统深浅色、中文文案与字体。
-5. `testing` + `delivery`：补 Harness 测试，cargo-packager 出安装包。
+1. 读 [app-fundamentals.md](./references/app-fundamentals.md)：`Cargo.toml` + `App` + `cpui::run` 骨架，状态字段与 `&mut` 绑定。
+2. 读 [widgets-forms.md](./references/widgets-forms.md)：按钮、输入框、复选框、`field`/表单校验。
+3. 读 [layout.md](./references/layout.md)：`column().p(24).gap(12)`、`card`、`scroll` 组织界面。
+4. 按需读 [theme-i18n.md](./references/theme-i18n.md)：跟随系统深浅色、中文文案与字体。
+5. 用 [testing.md](./references/testing.md) 补 Harness 测试，按 [delivery.md](./references/delivery.md) 出安装包。
 
 **场景 B：数据密集型工具（日志查看器/文件列表/表格后台）**
 
-1. `data-collections`：虚拟 `list`/`table`、key 身份、排序多选、筛选输入。
-2. `app-fundamentals`：后台线程 + `mpsc`/`Waker` 投递数据，避免阻塞 UI。
-3. `widgets-forms`：搜索框、分页、进度/空状态。
-4. `custom-ui`（可选）：`canvas` 绘制趋势图。
-5. `testing`：模拟万级数据与滚动交互。
+1. 读 [data-collections.md](./references/data-collections.md)：虚拟 `list`/`table`、key 身份、排序多选、筛选输入。
+2. 用 [app-fundamentals.md](./references/app-fundamentals.md) 的后台线程 + `mpsc`/`Waker` 模式投递数据，避免阻塞 UI。
+3. 用 [widgets-forms.md](./references/widgets-forms.md) 组织搜索框、分页、进度/空状态。
+4. 按需用 [custom-ui.md](./references/custom-ui.md) 的 `canvas` 绘制趋势图。
+5. 按 [testing.md](./references/testing.md) 模拟万级数据与滚动交互。
 
 **场景 C：带桌面集成的产品化应用（托盘/通知/多窗口/安装包）**
 
-1. `windows-desktop`：多窗口、`cpui-desktop` 单实例与托盘、`cpui-notify` 通知、文件对话框。
-2. `overlays-actions`：菜单栏、快捷键、对话框与右键菜单。
-3. `delivery`：release profile、Windows 子系统属性、图标、packager 配置、签名公证与发布清单。
+1. 读 [windows-desktop.md](./references/windows-desktop.md)：多窗口、`cpui-desktop` 单实例与托盘、`cpui-notify` 通知、文件对话框。
+2. 读 [overlays-actions.md](./references/overlays-actions.md)：菜单栏、快捷键、对话框与右键菜单。
+3. 按 [delivery.md](./references/delivery.md) 配置 release profile、Windows 子系统属性、图标、packager、签名公证与发布清单。
 
 ## 8. 回答与交付规范
 
@@ -128,15 +139,16 @@ CPUI 是 DEEIX-AI 开源的**原生 Rust 桌面应用框架**（仓库 <https://
 1. **结论先行**：1~3 句说明推荐做法、适用版本与关键风险（如实验性平台、Breaking 变更）。
 2. **前置条件**：`cpui` 版本/feature、Rust 版本、目标平台与所需系统库（Linux 开发期需要 X11/Wayland/fontconfig 等开发包，按官方指南与发行版安装）。
 3. **代码/命令**：可直接复制，含必要的 `use`、`main`、`Cargo.toml` 片段与 feature 说明。
-4. **验证方式**：`cargo run`/`cargo test -p cpui-test`/`cargo clippy` 等具体命令，或说明如何人工确认交互与渲染。
-5. **待核实项**：列出文中 `⚠️ 待核实` 的条目、影响面与核实途径（查 `cargo doc`、跑示例或实测平台）。
+4. **验证方式**：`cargo run`/`cargo test`/`cargo clippy` 等具体命令，或说明如何人工确认交互与渲染。
+5. **待核实项**：列出主题参考中带警示符号的待核实条目、影响面与核实途径（查 `cargo doc`、跑示例或实测平台）。
 
 ## 9. 自检清单
 
-- [ ] 意图已路由到正确的子技能，并加载了该子技能的 SKILL.md 与其 references。
+- [ ] 意图已路由到正确的主题参考，且实际打开了对应 `references/<topic>.md` 核对细节。
 - [ ] 版本前提明确（CPUI 0.4.3、Rust ≥ 1.89、目标平台与 feature）。
 - [ ] 代码符合立即模式：状态在应用结构体、事件在返回值的 `if` 中处理、无跨帧缓存组件对象。
 - [ ] 列表/动态条目使用了稳定 key；借用与闭包写法可通过编译（builder 一条语句完成）。
 - [ ] 已给出验证方式（`cargo run`/`cargo test`/截图或人工步骤）。
-- [ ] 不确定内容已标注 `⚠️ 待核实` 并登记到 doc-sources.md。
+- [ ] 不确定内容已按 doc-sources 规范标注并登记到 [doc-sources.md](./references/doc-sources.md) 第 3 节。
+- [ ] 确认最终目录仍为单一技能结构：只有一个 `cpui/SKILL.md`，不存在 `cpui/skills/` 目录与失效的子技能链接。
 - [ ] 未改动仓库既有技能目录（`fastmcp-mcp-builder`、`tech-evaluator`、`mindspore`）。

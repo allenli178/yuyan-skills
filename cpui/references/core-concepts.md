@@ -1,6 +1,6 @@
 # CPUI 核心概念与帧模型
 
-> 所属总技能：[cpui](../SKILL.md)。本文件解释跨所有子技能共用的心智模型；具体组件 API 见各子技能。内容依据官方入门指南与设计页（0.4.3，2026-12-25 核对）。
+> 所属技能：[cpui](../SKILL.md)（单一技能结构；本文为主题参考文档）。本文件解释跨所有主题参考共用的心智模型；具体组件 API 见各主题参考。内容依据官方入门指南与设计页（0.4.3，2026-12-25 核对）。
 
 ## 1. 应用 = 状态 + 一个 `ui` 函数
 
@@ -47,7 +47,7 @@ CPUI **没有需要创建、保存和销毁的组件对象**。每次调用 `ui`
 2. **只在需要时绘制。** 仅在收到输入、窗口尺寸变化、过渡动画进行中、延时提示到期时运行 `ui`；空闲窗口不绘制、不占 CPU。
    - 持续动画：`ui.request_repaint()` 请求下一帧。
    - 延时再画一帧（如时钟）：`ui.request_repaint_after(Duration::from_millis(…))`。
-   - 后台线程唤醒：用 `Waker`（见 [app-fundamentals](../skills/app-fundamentals/SKILL.md) 与 [windows-desktop](../skills/windows-desktop/SKILL.md)）。
+   - 后台线程唤醒：用 `Waker`（见 [app-fundamentals](./app-fundamentals.md) 与 [windows-desktop](./windows-desktop.md)）。
 3. **一帧内 `ui` 可能运行两次。** 若本帧处理了输入或布局变化，框架会在呈现前再运行一次 `ui`，保证画面与最新状态一致。**交互结果只在第一次运行时返回**，因此 `if ui.button(…).clicked() { … }` 中的代码只执行一次；但 `ui` 中的其他代码可能执行两次：
    - 不要在 `ui` 闭包里做与交互无关的计数、累加、发请求、写文件等副作用；这类工作放到事件 `if` 块、后台线程或 `App` 的生命周期方法中。
    - 渲染描述本身应是幂等的。
@@ -132,7 +132,7 @@ ui.key(item.id, |ui| { /* 该条目整棵子树 */ });
 |---|---|---|---|
 | 应用/领域数据 | 应用结构体字段 | 文档内容、列表数据、表单值、设置 | `&mut` 绑定给组件；后台线程通过通道 + `Waker` 回投 |
 | 界面瞬态 | 框架 | 按钮悬停/按下、弹层开关、滚动偏移、焦点、动画进度、文本编辑的光标选择 | 默认交给框架；需要外部控制时用键、`open_dialog(key)`、`scroll_to`、`autofocus` 等声明式入口 |
-| 系统/宿主状态 | 操作系统 | 窗口、剪贴板、文件对话框、通知、托盘、输入法、无障碍树 | 通过 `cpui`/`cpui-desktop`/`cpui-notify` 的宿主 API 访问，见 windows-desktop 子技能 |
+| 系统/宿主状态 | 操作系统 | 窗口、剪贴板、文件对话框、通知、托盘、输入法、无障碍树 | 通过 `cpui`/`cpui-desktop`/`cpui-notify` 的宿主 API 访问，见 windows-desktop 主题参考 |
 
 CPUI **不提供**全局状态管理/响应式运行时（设计页明确为非目标）。跨组件共享数据时，把状态放在共同祖先的 `App` 结构体，通过方法参数或 `&mut` 向下传递；大型应用可自行引入普通 Rust 状态模块（store、reducer 等），但 UI 层仍是每帧从状态重建。
 
@@ -164,6 +164,6 @@ CPUI **不提供**全局状态管理/响应式运行时（设计页明确为非�
 
 - 入门指南（中文）：<https://cpui.io/zh-cn/guides/guide/>
 - 设计页（中文）：<https://cpui.io/zh-cn/guides/design/>
-- 布局规则：[layout 子技能](../skills/layout/SKILL.md) 与 <https://cpui.io/zh-cn/guides/layout/>
-- 组件速查：[widgets-forms 子技能](../skills/widgets-forms/SKILL.md)
+- 布局规则：[layout 主题参考](./layout.md) 与 <https://cpui.io/zh-cn/guides/layout/>
+- 组件速查：[widgets-forms 主题参考](./widgets-forms.md)
 - 版本/生态事实：[ecosystem-and-versioning.md](./ecosystem-and-versioning.md)

@@ -1,6 +1,6 @@
 # 官方资料索引与核实记录（cpui 技能）
 
-本文件解决两个问题：**内容从哪来**、**哪些还需要核实**。所有子技能与参考文档中出现的 `⚠️ 待核实` 实质性标注，都必须在本文件第 3 节登记；校验脚本 `python3 scripts/check_skill_docs.py --skill cpui` 会做双向一致性检查。
+本文件解决两个问题：**内容从哪来**、**哪些还需要核实**。单一技能下所有主题参考文档（`references/*.md`）中出现的 `⚠️ 待核实` 实质性标注，都必须在本文件第 3 节登记；校验脚本 `python3 scripts/check_skill_docs.py --skill cpui` 会做双向一致性检查。
 
 > 版本基线：**CPUI 0.4.3**（crates.io 最新稳定版，2026-12-21 发布）。资料抓取时间：**2026-12-25**。官方中文指南位于 `https://cpui.io/zh-cn/guides/`，仓库位于 `https://github.com/DEEIX-AI/cpui`。
 
@@ -62,7 +62,7 @@
 - 第 8 节：后台任务推荐 `std::thread` + `std::sync::mpsc`（或其他通道），工作线程不接触 `Ui`；通过 `Waker` 唤醒事件循环并在 `update`/`ui` 中 `try_recv` 排空消息后更新状态。
 - 第 9 节：`canvas` 用 `Painter` 绘制路径/矩形/圆/线段/文字/图片等，适合图表与自定义图形；`custom_area` 提供任意自定义布局与命中；普通组件组合优先于自绘；自绘内容需自行考虑无障碍（见 accessibility 页与 #6）。
 - 第 10 节：`ui.key_pressed(Key::Escape)`、`ui.shortcut_pressed(Shortcut::command('s'))` 检测按键；已被焦点组件或打开弹层处理的键不再上报；`ui.take_key(Key::Enter)` 可截留按键（补全菜单场景）；`actions!` 宏声明动作（id、标题、快捷键、启用条件），`Keymap` 绑定键位，菜单/按钮/快捷键共用同一动作与启用状态；多窗口通过应用级窗口构建方法创建（`windows` 示例为权威用法），iOS/Android 忽略多窗口请求；不开窗口运行用后台模式（`run_in_background` 一类入口，精确签名以 rustdoc 为准）。
-- 第 11 节：测试用独立 `cpui-test` crate（指南写 `cpui-test = "0.4.3"`，dev-dependency），提供测试台、`Setup`/`Role` 查询、模拟指针与键盘、推进时间、断言文本与无障碍树、截图/快照；另有 `Offscreen` 宿主可在无窗口环境直接驱动帧并取像素（详见 testing 子技能参考）。
+- 第 11 节：测试用独立 `cpui-test` crate（指南写 `cpui-test = "0.4.3"`，dev-dependency），提供测试台、`Setup`/`Role` 查询、模拟指针与键盘、推进时间、断言文本与无障碍树、截图/快照；另有 `Offscreen` 宿主可在无窗口环境直接驱动帧并取像素（详见 [testing.md](./testing.md)）。
 
 ### 2.4 专题页要点
 
@@ -86,15 +86,15 @@
 |---|---|---|---|---|
 | 1 | CPUI 对 WebAssembly/浏览器目标的正式支持口径：设计页明确"浏览器不是正式支持平台，WASM 仅用于官网实时示例"，但仓库 `Cargo.toml` 含 `wasm-bindgen`/`js-sys`/`web-sys` 依赖，指南个别段落提到网页行为（如浏览器无系统字体、置顶限制）；0.4.3 能否直接 `wasm-pack` 构建应用、支持到什么程度未在指南给出 | `references/ecosystem-and-versioning.md` | 中：避免给用户"可正式发布 Web 版"的错误预期 | 查仓库 CI（`.github/workflows/`）、`crates/cpui` 的 `cfg(target_arch = "wasm32")` 模块与官网示例构建脚本；结论回填生态参考并在正文保留"非官方支持目标" |
 | 2 | `cpui-test`、`cpui-desktop`、`cpui-notify`、`cpui-icons`、`cpui-render` 是否都已独立发布到 crates.io 及是否与 `cpui` 严格同版本（指南均写 `= "0.4.3"`，`Cargo.toml` 仅证实 workspace 内 `cpui`/`cpui-render`/`cpui-icons` 的 path+version 依赖） | `references/ecosystem-and-versioning.md` | 中：影响 `[dev-dependencies]` 与独立安装命令是否可直接复制 | 查 crates.io API 各 crate（`https://crates.io/api/v1/crates/<name>`）；未发布的 crate 改为 git/path 依赖写法或注明"随仓库使用" |
-| 3 | 指南提到的方法级精确签名尚未逐一对照 rustdoc，包括但不限于：对话框开关方法名（`open_dialog`/`close_dialog`）、`Waker` 的获取与唤醒 API、`App::update`/`App::close_requested` 等 trait 方法、`run_in_background` 入口、多窗口构建方法、`Keymap`/`actions!` 宏的完整参数、`ui.key` 与 `list.key` 闭包签名、`table` 列定义与 `TableResponse` 字段、`FileDialog`/`FileFilter` 完整构造参数 | `skills/widgets-forms/references/widget-catalog.md`、`skills/data-collections/references/lists-tables-dnd.md` | 高：技能中的方法名若与 0.4.3 rustdoc 有出入，直接导致编译失败 | 以 `cargo doc -p cpui --open`（或 docs.rs/cpui/0.4.3）逐模块核对；克隆仓库运行 `hello`/`gallery`/`overlay`/`windows` 示例验证；核对后把确定签名回填各子技能参考并移除本标注 |
-| 4 | i18n 专题页给出的 `cargo run -p cpui --example i18n --features i18n` 示例，在本次抓取的 `crates/cpui/examples/` 目录列表（9 个 `.rs`）中未出现；可能位于其他 crate、`examples/` 子目录、较新 main 提交或页面预发内容 | `skills/theme-i18n/references/theme-and-locale.md` | 低：仅影响跟随示例动手的路径 | 克隆 main 后 `find . -name '*i18n*'` 与 `cargo run --example` 自动补全确认；若示例不存在则在正文删除该运行命令，只保留 `.ftl` 与 `t!` 写法 |
-| 5 | Linux 下 `cpui-desktop`（全局快捷键/托盘/单实例）与 `cpui-notify` 在不同桌面环境（GNOME/KDE/Wayland/X11）的可用性边界、缺失门户/通知守护进程时的具体降级行为，指南只给原则性说明 | `skills/windows-desktop/references/desktop-integration.md` | 中：影响 Linux 发行版适配与安装包依赖声明 | 在 Ubuntu（GNOME/Wayland）、KDE 与纯 X11 环境实跑 `cpui-desktop`/`cpui-notify` 示例；对照 `distribution` 页 deb `depends` 列表（libx11/xcb/xcb/xkbcommon/wayland-client/fontconfig）补充运行时依赖 |
-| 6 | 自绘 API 全量清单未核对：`Painter` 的方法集合、`canvas` 与 `custom_area` 的事件/命中接口、`Frame`/`App::paint` 的生命周期与坐标/DPI 换算、自绘组件如何完整接入 AccessKit 与 IME | `skills/custom-ui/references/custom-drawing-a11y.md` | 中：复杂图表/自绘控件任务可能缺少关键方法 | 读 `cpui` rustdoc 的 `canvas`/`paint`/`widget` 模块与 `canvas.rs` 示例源码；按示例整理最小可编译自绘片段后回填 |
-| 7 | 性能页提到的 `cpui-bench` 基准程序在仓库中的实际路径（workspace 通配为 `tools/*` 与 `crates/*`，未展开 `tools/` 目录）、运行命令与 `CPUI_TRACE` 输出字段未核对；官方对比数字来自特定开发版提交与特定 macOS 机型，不可直接当作当前版本基准 | `skills/delivery/references/packaging-and-quality.md` | 低：影响性能复测路径，不影响功能开发 | 抓取 `tools/` 目录树与性能页原文脚注；本地 `cargo run -p cpui-bench --release`（若包名不同以 `cargo metadata` 为准）复测并记录自有硬件数据 |
+| 3 | 指南提到的方法级精确签名尚未逐一对照 rustdoc，包括但不限于：对话框开关方法名（`open_dialog`/`close_dialog`）、`Waker` 的获取与唤醒 API、`App::update`/`App::close_requested` 等 trait 方法、`run_in_background` 入口、多窗口构建方法、`Keymap`/`actions!` 宏的完整参数、`ui.key` 与 `list.key` 闭包签名、`table` 列定义与 `TableResponse` 字段、`FileDialog`/`FileFilter` 完整构造参数 | `references/widgets-forms.md`、`references/data-collections.md` | 高：技能中的方法名若与 0.4.3 rustdoc 有出入，直接导致编译失败 | 以 `cargo doc -p cpui --open`（或 docs.rs/cpui/0.4.3）逐模块核对；克隆仓库运行 `hello`/`gallery`/`overlay`/`windows` 示例验证；核对后把确定签名回填对应主题参考并移除本标注 |
+| 4 | i18n 专题页给出的 `cargo run -p cpui --example i18n --features i18n` 示例，在本次抓取的 `crates/cpui/examples/` 目录列表（9 个 `.rs`）中未出现；可能位于其他 crate、`examples/` 子目录、较新 main 提交或页面预发内容 | `references/theme-i18n.md` | 低：仅影响跟随示例动手的路径 | 克隆 main 后 `find . -name '*i18n*'` 与 `cargo run --example` 自动补全确认；若示例不存在则在正文删除该运行命令，只保留 `.ftl` 与 `t!` 写法 |
+| 5 | Linux 下 `cpui-desktop`（全局快捷键/托盘/单实例）与 `cpui-notify` 在不同桌面环境（GNOME/KDE/Wayland/X11）的可用性边界、缺失门户/通知守护进程时的具体降级行为，指南只给原则性说明 | `references/windows-desktop.md` | 中：影响 Linux 发行版适配与安装包依赖声明 | 在 Ubuntu（GNOME/Wayland）、KDE 与纯 X11 环境实跑 `cpui-desktop`/`cpui-notify` 示例；对照 `distribution` 页 deb `depends` 列表（libx11/xcb/xcb/xkbcommon/wayland-client/fontconfig）补充运行时依赖 |
+| 6 | 自绘 API 全量清单未核对：`Painter` 的方法集合、`canvas` 与 `custom_area` 的事件/命中接口、`Frame`/`App::paint` 的生命周期与坐标/DPI 换算、自绘组件如何完整接入 AccessKit 与 IME | `references/custom-ui.md` | 中：复杂图表/自绘控件任务可能缺少关键方法 | 读 `cpui` rustdoc 的 `canvas`/`paint`/`widget` 模块与 `canvas.rs` 示例源码；按示例整理最小可编译自绘片段后回填 |
+| 7 | 性能页提到的 `cpui-bench` 基准程序在仓库中的实际路径（workspace 通配为 `tools/*` 与 `crates/*`，未展开 `tools/` 目录）、运行命令与 `CPUI_TRACE` 输出字段未核对；官方对比数字来自特定开发版提交与特定 macOS 机型，不可直接当作当前版本基准 | `references/delivery.md` | 低：影响性能复测路径，不影响功能开发 | 抓取 `tools/` 目录树与性能页原文脚注；本地 `cargo run -p cpui-bench --release`（若包名不同以 `cargo metadata` 为准）复测并记录自有硬件数据 |
 
 ## 4. 内容更新约定
 
-- 升级版本基线时：先更新本文件标题、第 1 节入口与第 2.1 节元数据（版本号、发布时间、Rust 版本、平台表），再逐个子技能对照新版 CHANGELOG 的 Breaking 条目修订。
+- 升级版本基线时：先更新本文件标题、第 1 节入口与第 2.1 节元数据（版本号、发布时间、Rust 版本、平台表），再逐个主题参考文档对照新版 CHANGELOG 的 Breaking 条目修订。
 - 新增/修改事实性内容时，同步更新第 2 节（已核对，注明来源页面与日期）或第 3 节（待核实）；待核实条目解决后从第 3 节删除，并把结论（含 rustdoc 链接或实测环境）写入第 2 节。
 - 引用官方资料一律给出 `https://cpui.io/zh-cn/...` 或 GitHub 永久链接（必要时固定到 tag，如 `https://github.com/DEEIX-AI/cpui/tree/v0.4.3/...`）；抓取日期写在本节或条目末尾。
 - 技能仓库不复制上游 Apache-2.0 源码与商标素材；代码片段保持简短并以教学为目的，完整示例引导用户运行上游 `crates/cpui/examples/`。

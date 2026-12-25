@@ -1,6 +1,6 @@
 # CPUI 生态、版本基线与资料地图
 
-> 所属总技能：[cpui](../SKILL.md)。本文件沉淀跨子技能复用的"版本/生态/平台/资料入口"事实；核心编程模型见 [core-concepts.md](./core-concepts.md)，来源与待核实登记见 [doc-sources.md](./doc-sources.md)。所有事实截至 **CPUI 0.4.3 / 2026-12-25** 抓取的官方资料。
+> 所属技能：[cpui](../SKILL.md)（单一技能结构；本文为主题参考文档）。本文件沉淀跨主题参考复用的"版本/生态/平台/资料入口"事实；核心编程模型见 [core-concepts.md](./core-concepts.md)，来源与待核实登记见 [doc-sources.md](./doc-sources.md)。所有事实截至 **CPUI 0.4.3 / 2026-12-25** 抓取的官方资料。
 
 ## 1. 一句话定位
 
@@ -28,9 +28,9 @@ CPUI 是 DEEIX-AI 出品的**原生 Rust 桌面应用框架**：纯 CPU 渲染�
 | `cpui` | 框架本体：帧模型、布局、组件、输入、主题、窗口、无障碍 | `cpui = "0.4.3"` | 绝大多数应用只直接依赖它 |
 | `cpui-render` | CPU 渲染层：字形光栅化与画面合成；平台呈现（IOSurface/ANativeWindow/DXGI/wl_shm/softbuffer） | 通常不直接依赖，由 `cpui` 引入 | 版本策略承诺范围**不**包含"只有直接依赖它才能访问的条目" |
 | `cpui-icons` | 内置图标的几何/SVG 数据，零依赖，可用于任意渲染器 | 指南与 README 称其作为独立 crate 发布 | `cpui` 的按钮等组件可用 `IconName`，无需直接依赖 |
-| `cpui-test` | 无头测试台：模拟输入、查询组件、断言、快照 | `[dev-dependencies] cpui-test = "0.4.3"` | 详见 [testing 子技能](../skills/testing/SKILL.md) |
-| `cpui-desktop` | 单实例、全局快捷键、托盘图标等桌面壳能力 | `cpui-desktop = "0.4.3"` | 详见 [windows-desktop 子技能](../skills/windows-desktop/SKILL.md) |
-| `cpui-notify` | 跨平台系统通知（含动作按钮/回复） | `cpui-notify = "0.4.3"` | 详见 [windows-desktop 子技能](../skills/windows-desktop/SKILL.md) |
+| `cpui-test` | 无头测试台：模拟输入、查询组件、断言、快照 | `[dev-dependencies] cpui-test = "0.4.3"` | 详见 [testing 主题参考](./testing.md) |
+| `cpui-desktop` | 单实例、全局快捷键、托盘图标等桌面壳能力 | `cpui-desktop = "0.4.3"` | 详见 [windows-desktop 主题参考](./windows-desktop.md) |
+| `cpui-notify` | 跨平台系统通知（含动作按钮/回复） | `cpui-notify = "0.4.3"` | 详见 [windows-desktop 主题参考](./windows-desktop.md) |
 
 > ⚠️ 待核实：上表中 `cpui-test`、`cpui-desktop`、`cpui-notify`、`cpui-icons`、`cpui-render` 在 crates.io 的独立发布状态与版本同步关系。指南统一给出 `= "0.4.3"` 写法，仓库 `Cargo.toml` 只直接证实了 workspace 内 `cpui`/`cpui-render`/`cpui-icons` 的 path+version 依赖；若某 crate 未独立发布，应改为从 git tag 或 workspace path 引入。核实途径与影响面见 [doc-sources.md](./doc-sources.md) 第 3 节 #2。
 
@@ -40,7 +40,7 @@ CPUI 是 DEEIX-AI 出品的**原生 Rust 桌面应用框架**：纯 CPU 渲染�
 |---|---|---|---|
 | `jpeg` | `Bitmap::from_jpeg` 解码 JPEG | 较小 | 加载用户图片/照片 |
 | `webp` | `Bitmap::from_webp` 解码 WebP | 较小 | 加载现代格式图片 |
-| `i18n` | `t!` 宏与 Fluent 译文支持 | 约 +0.1 MB | 多语言应用，见 [theme-i18n 子技能](../skills/theme-i18n/SKILL.md) |
+| `i18n` | `t!` 宏与 Fluent 译文支持 | 约 +0.1 MB | 多语言应用，见 [theme-i18n 主题参考](./theme-i18n.md) |
 | `word-break` | 泰文、老挝文、高棉文、缅甸文按词断行 | 约 +1.1 MB | 面向东南亚语言的文本布局 |
 
 ```toml
@@ -61,20 +61,20 @@ cpui = { version = "0.4.3", features = ["jpeg", "i18n"] }
 
 > ⚠️ 待核实：WebAssembly 目标在 0.4.3 的可构建范围与支持口径。设计页明确"将浏览器作为正式支持的平台"属于非目标，WASM 仅用于官网实时示例；但仓库根 `Cargo.toml` 存在 `wasm-bindgen`、`js-sys`、`web-sys` 依赖，指南也有少量网页相关行为描述。不要向用户承诺"CPUI 应用可正式发布到浏览器"；若用户确有 Web 需求，先查仓库 CI 与 `wasm32` cfg 模块再给结论（doc-sources #1）。
 
-## 6. 官方资料 → 子技能地图
+## 6. 官方资料 → 主题参考地图
 
-| 官方页面 | 主要支撑的子技能 |
+| 官方页面 | 主要支撑的主题参考 |
 |---|---|
-| 入门指南 §1–3（准备/第一个窗口/界面怎样更新） | [app-fundamentals](../skills/app-fundamentals/SKILL.md) |
-| 入门指南 §4–5（声明组件/值和组件） | [widgets-forms](../skills/widgets-forms/SKILL.md) |
-| 布局指南 `guides/layout/` | [layout](../skills/layout/SKILL.md) |
-| 主题指南 `guides/theming/` + 国际化 `guides/i18n/` | [theme-i18n](../skills/theme-i18n/SKILL.md) |
-| 入门指南 §6（列表和标识） | [data-collections](../skills/data-collections/SKILL.md) |
-| 入门指南 §7（弹出层）+ §10 动作和键位 + 通知/菜单 | [overlays-actions](../skills/overlays-actions/SKILL.md) |
-| 入门指南 §8（后台任务）+ §10 窗口/多窗口/无窗口 + 桌面集成/通知页 | [windows-desktop](../skills/windows-desktop/SKILL.md) |
-| 入门指南 §9（自定义绘制）+ 自定义组件页 + 无障碍页 | [custom-ui](../skills/custom-ui/SKILL.md) |
-| 测试指南 `guides/testing/` + 入门指南 §11 | [testing](../skills/testing/SKILL.md) |
-| 打包分发页 + 性能页 + 版本策略页 + 路线图 + CHANGELOG | [delivery](../skills/delivery/SKILL.md) |
+| 入门指南 §1–3（准备/第一个窗口/界面怎样更新） | [app-fundamentals](./app-fundamentals.md) |
+| 入门指南 §4–5（声明组件/值和组件） | [widgets-forms](./widgets-forms.md) |
+| 布局指南 `guides/layout/` | [layout](./layout.md) |
+| 主题指南 `guides/theming/` + 国际化 `guides/i18n/` | [theme-i18n](./theme-i18n.md) |
+| 入门指南 §6（列表和标识） | [data-collections](./data-collections.md) |
+| 入门指南 §7（弹出层）+ §10 动作和键位 + 通知/菜单 | [overlays-actions](./overlays-actions.md) |
+| 入门指南 §8（后台任务）+ §10 窗口/多窗口/无窗口 + 桌面集成/通知页 | [windows-desktop](./windows-desktop.md) |
+| 入门指南 §9（自定义绘制）+ 自定义组件页 + 无障碍页 | [custom-ui](./custom-ui.md) |
+| 测试指南 `guides/testing/` + 入门指南 §11 | [testing](./testing.md) |
+| 打包分发页 + 性能页 + 版本策略页 + 路线图 + CHANGELOG | [delivery](./delivery.md) |
 | 设计页（目标/帧模型/原则/分层） | [core-concepts.md](./core-concepts.md) |
 
 上游示例（克隆仓库后 `cargo run --release -p cpui --example <name>`）：`hello`（基础控件）、`gallery`（全部组件自适应）、`catalog`（每组件一行的目录）、`list`（十万行虚拟列表）、`canvas`（画布动画）、`icons`（可搜索图标）、`theme`（外观/强调色/字号/圆角/密度）、`windows`（多窗口共用一个应用）、`overlay`（弹层，目录中存在但 README 命令表未列）。
