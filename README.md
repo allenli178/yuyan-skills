@@ -9,11 +9,14 @@ yuyan-skills 是一个包含多种技能的集合。
 需要 **Node.js ≥ 22.20**，安装通过 [skills](https://github.com/vercel-labs/skills) CLI 完成（命令为 `npx skills`）。
 
 ```bash
-# 整仓安装：fastmcp-mcp-builder、mindspore、tech-evaluator
+# 整仓安装：fastmcp-mcp-builder、mindspore、tech-evaluator、cpui
 npx skills add allenli178/yuyan-skills --skill '*'
 
 # 只装 MindSpore 技能（含其 references、5 个子技能与 examples）
 npx skills add allenli178/yuyan-skills --skill mindspore
+
+# 只装 CPUI 技能（含其 references 与 10 个子技能）
+npx skills add allenli178/yuyan-skills --skill cpui
 ```
 
 - 默认装到**当前项目**（`./<agent>/skills/<name>`；未指定 Agent 时先落到 `./.agents/skills/` 再向各 Agent 目录建符号链接），加 `-g` 装到**用户目录**（`~/<agent>/skills/`，跨项目可用）。
@@ -104,6 +107,32 @@ MindSpore（昇思）开发技能集合，涵盖模型开发与训练、数据�
 
 - **版本基线**: MindSpore 2.11.0（CANN 9.0.x/9.1.x/9.2.x，Python 3.10-3.12）
 
+### 4. cpui
+
+CPUI（DEEIX-AI/cpui）原生 Rust 桌面 GUI 框架开发技能集合，覆盖应用骨架与立即模式帧模型、组件表单、布局、主题国际化、数据集合、弹层动作、桌面集成、自绘与无障碍、测试、打包分发与性能，内容以 CPUI 0.4.3 官方指南与仓库 main 分支为准。
+
+- **references/**: 共享参考文档
+  - `core-concepts.md`: 帧模型、App/Ui/Response、状态所有权、组件身份与核心原则
+  - `ecosystem-and-versioning.md`: 版本基线、crate 生态、feature、平台矩阵与 0.x 版本策略
+  - `doc-sources.md`: 官方资料索引、已核对记录与待核实清单
+
+- **skills/**: 技能模块（10 个原子子技能，随主技能 `cpui` 一起安装）
+  - `app-fundamentals/`: 应用骨架、App::ui/run/Options、更新模型、状态归属、后台线程与 Waker
+  - `widgets-forms/`: 40+ 组件、Response 交互结果、值绑定、表单校验与富文本
+  - `layout/`: row/column/flow/grid/scroll、尺寸间距对齐、溢出与滚动
+  - `theme-i18n/`: Theme/Style 令牌、深浅色、字体密度动效、Fluent 国际化
+  - `data-collections/`: key 身份、虚拟列表、表格、树、筛选、排序与拖放
+  - `overlays-actions/`: 对话框/菜单/气泡/Toast/Tooltip、actions! 与 Keymap 快捷键
+  - `windows-desktop/`: 多窗口、后台驻留、文件对话框/剪贴板/拖放、cpui-desktop 与 cpui-notify
+  - `custom-ui/`: Widget trait、canvas/Painter 自绘、动画、组件本地状态与无障碍
+  - `testing/`: cpui-test Harness、模拟输入、虚拟时钟、快照与 Offscreen
+  - `delivery/`: cargo-packager、签名公证、Linux/macOS/Windows 打包、iOS/Android 工程、性能与升级
+
+- **SKILL.md**: 技能说明文档（总入口与意图路由）
+
+- **CHANGELOG.md**: 技能包变更记录（1.0.0 首版）
+
+- **版本基线**: CPUI 0.4.3（Rust ≥ 1.89，edition 2024；macOS 13+/Windows 10+/Linux glibc 2.28+ 已验证，iOS 16+/Android 8 实验性）
 
 ## License
 
