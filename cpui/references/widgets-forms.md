@@ -141,7 +141,7 @@ fn message(ui: &mut Ui<'_>) -> Option<Target> {
 ## 8. 禁用、单项禁用与无障碍名称
 
 - `.disabled(true)` 用于任意组件；用于**容器**时停用其中全部组件。
-- 单项禁用的专用方法：下拉/组合框 `disabled_options`、标签页 `disabled_tabs`、日历/日期选择器 `disabled_dates` 与 `disabled_weekdays(&[u8])`（v0.4.3 源码 `ui/calendar.rs` 中 4 个日历/日期构造器均只有 `disabled_weekdays`，参数为星期编号切片；**没有** `disabled_week` 单数方法——入门指南抓取文本里的 `disabled_week` 是页面简化写法，写代码以 `disabled_weekdays` 为准）。
+- 单项禁用的专用方法：下拉/组合框 `disabled_options`、标签页 `disabled_tabs`、日历/日期选择器 `disabled_dates` 与 `disabled_weekdays(&[u8])`（rustdoc：[`Element::disabled_weekdays`](https://docs.rs/cpui/0.4.3/cpui/struct.Element.html#method.disabled_weekdays)；该方法在 `ui.calendar(..)`/`ui.date_picker(..)`/`ui.calendar_range(..)`/`ui.date_range_picker(..)` 返回的 `Element` 构建器上，已发布源码 `ui/calendar.rs` 共 4 处，参数为星期编号切片（周一为 0）；**没有** `disabled_week` 单数方法，`Calendar` 结构体本身的 inherent 方法只有 `show`——入门指南抓取文本里的 `disabled_week` 是页面简化写法，写代码以 `disabled_weekdays` 为准）。
 - 无可见标签的控件（如图标开关）用 `.aria_label("…")` 提供读屏名称；自定义组件也要暴露角色/名称/值，见 [custom-ui](./custom-ui.md) 与官方无障碍指南。
 
 ## 9. 工作流清单

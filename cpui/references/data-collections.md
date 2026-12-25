@@ -148,7 +148,7 @@ if let Some((from, to)) = moved {
 | 场景 | 写法 |
 |---|---|
 | 普通容器内的动态条目 | `ui.key(item.id, \|ui\| { /* 子树 */ })` |
-| 虚拟列表行身份 | `ui.list(count).row_key(\|row\| data[row].id)`（`List::row_key`，v0.4.3 源码已核实，见 [doc-sources.md](./doc-sources.md) 2.5 节 #3） |
+| 虚拟列表行身份 | `ui.list(count).row_key(\|row\| data[row].id)`（[`List::row_key`](https://docs.rs/cpui/0.4.3/cpui/struct.List.html#method.row_key)，v0.4.3 rustdoc 已核实，见 [doc-sources.md](./doc-sources.md) 2.5 节 #3） |
 | 描述列表动态条目 | `DescriptionListUi::key(id, \|list\| { .. })`（即 `description_list().children(\|list\| …)` 闭包内的 `list.key(id, …)`；注意它不是虚拟 `List` 的方法） |
 | 浮动面板置顶 | 给每个面板套 `ui.key`，把 `pressed()` 为真者移到列表末尾 |
 | 标签/按钮作为拖放目标 | `let resp = ui.key(title, \|ui\| ui.button(title).response());` |

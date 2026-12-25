@@ -52,7 +52,16 @@
   - 补全并回填精确签名：对话框四方法、`Table` 单选/多选/排序与 `TableResponse`、`Tree`/`TreeItem`、拖放三方法、`FileDialog` 构造链与 `FileDialogOutcome` 三变体、`Waker`/`run_in_background`/`App::close_requested`/`AppControl::open_window`、`actions!`/`Keymap`、`Canvas`/`Painter` 17 方法与 `custom_area`/`App::paint`、`tools/cpui-bench` 与 `CPUI_TRACE` 判定语义。
   - 更正资料抓取遗漏：v0.4.3 tag 示例实为 **10 个**（含 `i18n.rs`，`required-features = ["i18n"]`，资源在 `examples/locales/`）；6 个 crate（cpui、cpui-render、cpui-icons、cpui-test、cpui-desktop、cpui-notify）均独立发布 0.4.3。
 - **未完成的验证**：本环境无 `rustc`/`cargo`（无 `~/.cargo`、`~/.rustup`），未做 cargo 最小示例编译；v0.4.3 需 Rust ≥ 1.89（edition 2024）及 Linux 系统库（xkbcommon/wayland/fontconfig 等 `-sys` 依赖），已在 doc-sources 2.5 节末与第 3 节注明，留待有工具链与桌面环境时补做。
-- 每轮改动后运行 `python3 scripts/check_skill_docs.py --skill cpui`：frontmatter、代码围栏、表格列数、208 条相对链接、待核实双向一致全部 PASS（待核实 1 条、含标记文件 1 个）。
+- 每轮改动后运行 `python3 scripts/check_skill_docs.py --skill cpui`：frontmatter、代码围栏、表格列数、相对链接、待核实双向一致全部 PASS（待核实 1 条、含标记文件 1 个；具体链接条数以校验器当次输出为准）。
+
+### 第三轮：docs.rs rustdoc 复核（同日，1.0.0 未发布，并入本版本）
+
+- 网络复测：直连 `docs.rs:443` 超时（DNS 正常解析到 Fastly，属出口 TCP 限制，非 DNS/证书问题）；经沙箱代理 `HTTPS_PROXY=http://127.0.0.1:18080` 可访问（首页 HTTP 200，大页面偶发 TLS EOF/读超时，重试可成功），抓取了 `cpui` 0.4.3 全部相关类型页（Ui/List/KeyedList/Calendar/Element/Table/Tree/FileDialog/Waker/App/Painter/Canvas/Keymap 等 20+ 页）及 docs.rs 托管源码视图。
+- 逐条核对结果：第二轮两处关键纠错在 rustdoc 上成立——[`Ui::list(count)`](https://docs.rs/cpui/0.4.3/cpui/struct.Ui.html#method.list) + [`List::row_key(self, impl Fn(usize)->K)`](https://docs.rs/cpui/0.4.3/cpui/struct.List.html#method.row_key) 与 [`Element::disabled_weekdays(&[u8])`](https://docs.rs/cpui/0.4.3/cpui/struct.Element.html#method.disabled_weekdays)（归属 `Element` 的 Calendar/DatePicker/CalendarRange/DateRangePicker 四个特化 impl，`Calendar` 结构体 inherent 只有 `show`）；2.5 节 #3/#4/#6/#7 其余签名（对话框、表格、树、拖放、FileDialog、Waker/App/AppControl、Painter 17 方法、i18n 示例等）均与 rustdoc 一致。
+- 据 rustdoc 修正两处**方法归属**偏差（正文用法原本就正确，主要是证据精确化与防止误改）：
+  - 动作运行时方法 [`Ui::action/trigger/set_action_enabled/key_for`](https://docs.rs/cpui/0.4.3/cpui/struct.Ui.html#method.action) 不在 `Keymap` 上；[`Keymap`](https://docs.rs/cpui/0.4.3/cpui/struct.Keymap.html) 只负责绑定（`new/bind/keys/with_overrides/to_text`），`Context` 提供 `keymap()/set_keymap()`。[overlays-actions.md](./references/overlays-actions.md) 现有 `ui.trigger/set_action_enabled/key_for` 写法无需改。
+  - [`Canvas`](https://docs.rs/cpui/0.4.3/cpui/struct.Canvas.html) 方法链只有 `focusable/keys/ime/aria_*/rounded/pointer_events_none/track_pointer/paint`；`.opaque()/.revision(u64)` 属于 [`Element<CustomArea>` 特化 impl](https://docs.rs/cpui/0.4.3/cpui/struct.Element.html#method.opaque)（发布源码 `ui/canvas.rs` L140-169）。ARIA 五方法另有泛型 `impl<W: Widget> Element<'_, '_, W>` 来源，因此 custom_area 链仍可使用。已同步 [custom-ui.md](./references/custom-ui.md) 顶部签名块与 4.3 节、[core-concepts.md](./references/core-concepts.md) 第 7 节、[data-collections.md](./references/data-collections.md) 身份表的 rustdoc 锚点链接。
+- [doc-sources.md](./references/doc-sources.md) 2.5 节 #3/#4/#6/#7 的证据从"本地克隆 tag 源码"升级/补充为可点击的 rustdoc 与 docs.rs 源码视图永久链接；#1（CI/打包脚本）与 #7（`tools/cpui-bench`）因 rustdoc 不收录这些非发布物，仍以 GitHub `blob/v0.4.3` tag 链接为准；#5 仍是唯一待核实项（真实 Linux 桌面实测），本轮无桌面环境，结论不变。
 
 ### 待核实
 

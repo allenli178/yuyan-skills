@@ -2,7 +2,7 @@
 
 > 所属技能：[cpui](../SKILL.md)（单一技能结构；本文为主题参考文档）
 
-> 签名核对（2026-12-25，v0.4.3 tag 源码 `ui/canvas.rs`、`ui/painter.rs`、`app.rs`）：`Ui::canvas(width, height) -> Canvas`，终态方法 `Canvas::paint(self, impl FnOnce(&mut Painter)) -> Response`；`Painter` 共 17 个公开方法（见 4.2 全量清单，**注意没有位图绘制方法**，位图走 `Frame`）；`Ui::custom_area(tag: u32, width, height) -> Element<CustomArea>`，由 `App::paint(&mut self, tag: u32, frame: &mut Frame<'_>, rect: Rect)` 按 tag 回调直绘；无障碍/IME 通过链式 `.aria_role()/.aria_label()/.aria_value()/.aria_range()` 与 `.ime()` 接入。坐标为逻辑像素，物理像素比例用 `Ui::scale_factor()` 取。核实记录见 [doc-sources.md](./doc-sources.md) 第 2.5 节 #6。
+> 签名核对（2026-12-25，v0.4.3 rustdoc 与 tag 源码双重核对：[`Ui::canvas`](https://docs.rs/cpui/0.4.3/cpui/struct.Ui.html#method.canvas)、[`Canvas::paint`](https://docs.rs/cpui/0.4.3/cpui/struct.Canvas.html#method.paint)、[`Painter`](https://docs.rs/cpui/0.4.3/cpui/struct.Painter.html)、[`App::paint`](https://docs.rs/cpui/0.4.3/cpui/trait.App.html#method.paint)）：`Ui::canvas(width, height) -> Canvas`，终态方法 `Canvas::paint(self, impl FnOnce(&mut Painter)) -> Response`；`Painter` 共 17 个业务绘制方法（见 4.2 全量清单，**注意没有位图绘制方法**，位图走 `Frame`）；`Ui::custom_area(tag: u32, width, height) -> Element<CustomArea>`，由 `App::paint(&mut self, tag: u32, frame: &mut Frame<'_>, rect: Rect)` 按 tag 回调直绘。方法归属（rustdoc 已核实）：`.opaque()/.revision()` 在 `Element<CustomArea>` 特化 impl 上而非 `Canvas` 上；`.aria_role()/.aria_label()/.aria_description()/.aria_value()/.aria_range()` 来自泛型 `Element<W: Widget>` impl（custom_area 链可用），`.ime()` 在 `Canvas` 与 `Element<CustomArea>` 上均有。坐标为逻辑像素，物理像素比例用 [`Ui::scale_factor()`](https://docs.rs/cpui/0.4.3/cpui/struct.Ui.html#method.scale_factor) 取。核实记录见 [doc-sources.md](./doc-sources.md) 第 2.5 节 #6。
 
 ## 1. 目标
 
@@ -60,8 +60,8 @@ impl Widget for Chip<'_> {
 ### 4.3 custom_area 与 Frame 直绘
 
 - 需要位图、裁剪，或内容规模很大时用 `ui.custom_area(tag: u32, width, height)`；`tag` 在 `App::paint(&mut self, tag: u32, frame: &mut Frame<'_>, rect: Rect)` 回调中原样传回，用于区分多个区域（官方 doctest 签名）。`Frame` 即 `cpui_render` 的完整绘制 API（含位图等 `Painter` 未暴露的能力）。
-- `.revision(u64)` 控制重绘：默认每帧重绘；设置修订号后仅在修订号/位置变化或局部失效时重绘。`App::paint` 一帧内可能对多个 tag 各调用一次——回调中**只做绘制**，不做状态修改。
-- `custom_area` 返回 `Element`，可链式 `.focusable()`、`.keys(&[Key])`、`.ime()`（配合 `ui.ime_on(&response)` 取输入、`ui.set_ime_caret(&response, rect)` 定位候选窗）、`.aria_role(accesskit::Role)`、`.aria_label(..)`、`.aria_value(..)`、`.aria_range(value, min, max)`、`.opaque()`、`.rounded(..)`、`.track_pointer()`。
+- `.revision(u64)` 控制重绘（[`Element::revision`](https://docs.rs/cpui/0.4.3/cpui/struct.Element.html#method.revision)，`Element<CustomArea>` 专属；**Canvas 链没有此方法**）：默认每帧重绘；设置修订号后仅在修订号/位置变化或局部失效时重绘。`App::paint` 一帧内可能对多个 tag 各调用一次——回调中**只做绘制**，不做状态修改。
+- `custom_area` 返回 `Element<CustomArea>`：特化链方法有 `.opaque()`（声明整块不透明以跳过背景填充，[`Element::opaque`](https://docs.rs/cpui/0.4.3/cpui/struct.Element.html#method.opaque)）、`.revision(u64)`、`.focusable()`、`.keys(&[Key])`、`.ime()`（配合 `ui.ime_on(&response)` 取输入、`ui.set_ime_caret(&response, rect)` 定位候选窗）、`.rounded(..)`、`.pointer_events_none()`、`.track_pointer()`；泛型 `Element<W: Widget>` impl 另提供 `.aria_role(accesskit::Role)`、`.aria_label(..)`、`.aria_description(..)`、`.aria_value(..)`、`.aria_range(value, min, max)`（rustdoc [`struct.Element`](https://docs.rs/cpui/0.4.3/cpui/struct.Element.html) 方法锚点可查）。
 - 自行排版的文字（如编辑器）用 `ui.font_system()` 测量，其宽度/光标位置/度量与绘制用的 `Frame` 一致；所有坐标与 `Rect` 均为逻辑像素，`ui.scale_factor()` 给出逻辑像素→物理像素比例，用于按绘制尺寸准备位图。
 
 ### 4.4 组件本地状态 ui.local

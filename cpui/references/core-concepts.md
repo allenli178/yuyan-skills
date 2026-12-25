@@ -124,8 +124,8 @@ ui.list(self.items.len())
 ui.key(item.id, |ui| { /* 该条目整棵子树 */ });
 ```
 
-- 键可以是任意实现 `Hash` 的类型（常见为整数、字符串或唯一 ID 枚举）；v0.4.3 源码签名为 `Ui::key<R>(&mut self, key: impl Hash, f: impl FnOnce(&mut Ui) -> R) -> R` 与 `List::row_key<K: Hash>(self, impl Fn(usize) -> K) -> KeyedList`（见 doc-sources 2.5 #3）。
-- 框架内建的 `reorderable(&mut [T], key)`、描述列表的 `DescriptionListUi::key(id, …)` 等也遵循同一身份规则；注意虚拟列表没有 `list.key(..)` 方法，行身份走 `row_key`。
+- 键可以是任意实现 `Hash` 的类型（常见为整数、字符串或唯一 ID 枚举）；v0.4.3 rustdoc 签名为 [`Ui::key<R>(&mut self, key: impl Hash, f: impl FnOnce(&mut Ui<'a>) -> R) -> R`](https://docs.rs/cpui/0.4.3/cpui/struct.Ui.html#method.key) 与 [`List::row_key<K: Hash>(self, key: impl Fn(usize) -> K) -> KeyedList<'u, 'a>`](https://docs.rs/cpui/0.4.3/cpui/struct.List.html#method.row_key)（核对记录见 doc-sources 2.5 #3）。
+- 框架内建的 `reorderable(&mut [T], key)`、描述列表的 [`DescriptionListUi::key(id, …)`](https://docs.rs/cpui/0.4.3/cpui/struct.DescriptionListUi.html#method.key) 等也遵循同一身份规则；注意虚拟列表没有 `list.key(..)` 方法，行身份走 `row_key`（rustdoc 的 `List` 页可直接验证该方法归属）。
 
 ## 8. 状态边界：应用状态 vs 界面状态 vs 系统状态
 
