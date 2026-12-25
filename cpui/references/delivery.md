@@ -122,7 +122,7 @@ cargo about generate about.hbs > THIRD-PARTY-LICENSES.html
 
 ### 4.10 性能方法
 
-- 官方预算与测量口径（M4 Pro/24GB/macOS 27/release/2×，2026-12）：空闲帧 p95 0.002ms、典型整帧 0.093ms、十万行列表滚动 0.202ms；空闲内存 28MB（预算 ≤30）、`run` 到窗口出现 52–69ms（≤100）、hello 二进制 2.97MB（≤3.0）。**数字带硬件/版本条件，不可直接当作当前版本基准**；`cpui-bench` 路径与 `CPUI_TRACE` 字段待核实 #7。
+- 官方预算与测量口径（M4 Pro/24GB/macOS 27/release/2×，2026-12）：空闲帧 p95 0.002ms、典型整帧 0.093ms、十万行列表滚动 0.202ms；空闲内存 28MB（预算 ≤30）、`run` 到窗口出现 52–69ms（≤100）、hello 二进制 2.97MB（≤3.0）。**数字带硬件/版本条件，不可直接当作当前版本基准**；`cpui-bench` 路径与 `CPUI_TRACE` 字段已对照 v0.4.3 源码核实，见 [doc-sources.md](./doc-sources.md) 2.5 节 #7。
 - 大型界面原则：只声明可见的（`ui.list`/`table`/`tree` 虚拟化；`ui.scroll` 仅适合几十项；不等高用 `estimated_row_height`，行会移动用 `row_key`）；慢工作移出 `ui`（排序过滤在数据变化时做，超帧任务走线程 + `Waker`）；文字用 `format_args!` 避免每帧 `format!` 分配；图片只解码一次；动画结束停止 `request_repaint`，时钟类用 `request_repaint_after`；阴影省着用（带阴影卡片滚动约 1.7× 成本）。
 - 诊断：`CPUI_TRACE=1` 输出窗口事件与每帧到 stderr（空闲无输出）；`ui.profile_frames(true)` 分输入/布局/绘制计时，`ui.frame_times()` 取最近 120 帧，`ui.frame_trace()` 导出 JSON；测试中可用 cpui-test 计时。
 - 版本升级：0.x 次版本可能有 Breaking，先读上游 CHANGELOG 的 Added/Changed/Deprecated/Removed/Fixed 与迁移说明，按 [ecosystem-and-versioning.md](./ecosystem-and-versioning.md) 的版本策略执行。
@@ -399,11 +399,11 @@ CPUI 及依赖为 MIT/Apache-2.0/BSD/Zlib/Unicode-3.0 等宽松许可；内嵌�
 
 #### 9.3 诊断工具
 
-- `CPUI_TRACE=1`：窗口事件与每帧信息写入 stderr；空闲窗口无输出。
+- `CPUI_TRACE`：v0.4.3 源码中以 `std::env::var_os("CPUI_TRACE").is_some()` 判断，即**设置为任意值（含空串）即开启**，文档常用 `CPUI_TRACE=1`；输出走 stderr、统一前缀 `cpui:`，包括启动标记 `cpui: <step> at <ms> ms`、窗口开关（`window opened, N open` / `window closed, N open`）、原始事件（如 `event Focused …`、`event Touch …`，`RedrawRequested` 不打印）、文件对话框结果、剪贴板写入字符数、光标形状等；空闲窗口无事件时不产生输出。注意 `CPUI_TRACE` 日志格式不在版本兼容承诺内（见 [ecosystem-and-versioning.md](./ecosystem-and-versioning.md) 第 7 节）。
 - `ui.profile_frames(true)`：按输入处理/构建/布局/绘制记录各帧耗时；`ui.frame_times()` 返回最近 120 帧；`ui.frame_trace()` 导出 JSON 供外部分析。未开启时不记录也不读时钟。
 - 测试中可用 cpui-test 给帧计时（见 [testing 参考](./testing.md)）。
 
-> ⚠️ 待核实：性能页所述基准程序 `cpui-bench` 在仓库中的实际路径（workspace 通配为 `crates/*` 与 `tools/*`，本次未展开 `tools/` 目录）、运行命令与 `CPUI_TRACE` 输出字段均未逐一核对；官方对比数字来自特定开发版提交（CPUI `fb462866`，晚于 0.2.1）与特定 M4 Pro 机型，不可直接当作 0.4.3 的性能承诺。登记 #7，验证途径见 [doc-sources.md](./doc-sources.md) 第 3 节：抓取 `tools/` 目录树与性能页脚注，本地按 `cargo metadata` 实际包名运行 release 基准并记录自有硬件数据。
+> 已核实（2026-12-25，v0.4.3 tag 源码）：基准程序位于 **`tools/cpui-bench/`**（workspace 成员，包名与二进制名均为 `cpui-bench`，无额外 `[[bin]]` 改名），运行命令即文件头注释给出的 `cargo run --release -p cpui-bench`；其 `src/main.rs` 还支持 `--window <name>`、`--at …`、`--size …` 参数，内部会以 `CPUI_TRACE=1` 启动被测窗口采集追踪（`command.args(["--window", name]).env("CPUI_TRACE", "1")`），并用 `ps -o time=` 采样进程 CPU 时间。官方性能页的对比数字来自特定开发版提交（CPUI `fb462866`，晚于 0.2.1）与特定 M4 Pro 机型，**不能当作 0.4.3 在用户硬件上的承诺**；升级或选型时应在目标机用上述命令复测并记录硬件/版本，核实过程见 [doc-sources.md](./doc-sources.md) 第 2.5 节 #7。
 
 ### 10. 版本升级
 

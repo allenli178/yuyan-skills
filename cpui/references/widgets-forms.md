@@ -2,7 +2,7 @@
 
 > 所属技能：[cpui](../SKILL.md)（单一技能结构；本文为主题参考文档）。本主题参考负责"单个组件如何声明、取值、响应交互与校验"。组件如何摆放见 [layout](./layout.md)，表格/树/虚拟列表/拖拽见 [data-collections](./data-collections.md)，对话框/菜单/Toast 见 [overlays-actions](./overlays-actions.md)，自绘与自定义组件见 [custom-ui](./custom-ui.md)。
 
-> ⚠️ 待核实：本速查中的方法名与参数按官方指南原文整理，但**尚未逐一对照 0.4.3 rustdoc 签名**，包括对话框开关、`App`/`Ui` 部分方法、`actions!`/`Keymap`、`table` 列与 `TableResponse`、`FileDialog`/`FileFilter`、`disabled_week` 与 `disabled_weekdays` 命名差异等。落地前用 `cargo doc -p cpui --open` 或 `docs.rs/cpui/0.4.3` 核对；完整清单见 [doc-sources.md](./doc-sources.md) 第 3 节 #3。
+> 签名核对（2026-12-25）：本速查涉及的关键方法已对照 v0.4.3 tag 源码与 rustdoc 注释核实，包括对话框开关（`Ui::open_dialog/close_dialog/is_dialog_open/dialog_dismissed`，均收 `key: impl Hash`）、`actions!`/`Keymap`、`TableColumn`/`TableResponse`、`FileDialog`/`FileDialogOutcome`、日历 `disabled_weekdays(&[u8])`（**不存在** `disabled_week` 方法，指南抓取文本中的该写法已修正）。仍建议在升级版本时用 `cargo doc -p cpui --open` 复核；核实记录见 [doc-sources.md](./doc-sources.md) 第 2.5 节。
 
 ## 1. 目标
 
@@ -141,7 +141,7 @@ fn message(ui: &mut Ui<'_>) -> Option<Target> {
 ## 8. 禁用、单项禁用与无障碍名称
 
 - `.disabled(true)` 用于任意组件；用于**容器**时停用其中全部组件。
-- 单项禁用的专用方法：下拉/组合框 `disabled_options`、标签页 `disabled_tabs`、日历/日期选择器 `disabled_dates` 与 `disabled_weekdays`（注意：入门指南第 5 节抓取文本写作 `disabled_week`，专题/组件页可能为 `disabled_weekdays`，以 0.4.3 rustdoc 为准，见 [doc-sources](./doc-sources.md) #3）。
+- 单项禁用的专用方法：下拉/组合框 `disabled_options`、标签页 `disabled_tabs`、日历/日期选择器 `disabled_dates` 与 `disabled_weekdays(&[u8])`（v0.4.3 源码 `ui/calendar.rs` 中 4 个日历/日期构造器均只有 `disabled_weekdays`，参数为星期编号切片；**没有** `disabled_week` 单数方法——入门指南抓取文本里的 `disabled_week` 是页面简化写法，写代码以 `disabled_weekdays` 为准）。
 - 无可见标签的控件（如图标开关）用 `.aria_label("…")` 提供读屏名称；自定义组件也要暴露角色/名称/值，见 [custom-ui](./custom-ui.md) 与官方无障碍指南。
 
 ## 9. 工作流清单
@@ -237,11 +237,11 @@ fn message(ui: &mut Ui<'_>) -> Option<Target> {
 
 | 组件 | 用途 | 深度文档 |
 |---|---|---|
-| `ui.list(\|list\| …)` | 虚拟化列表，只构建可见项与缓冲；`list.key(id, …)` 稳定身份 | [data-collections](./data-collections.md) |
-| `ui.table(&columns, row_count).show(\|row, i\| …)` | 表格：排序、多选、逐行声明；`TableColumn::new("列名")` | 同上 |
-| `ui.tree(...)` | 树（README 组件表列出） | 同上 |
+| `ui.list(count).show(\|ui, i\| …)` | 虚拟化列表，只构建可见项与缓冲；增删/重排行用 `.row_key(\|i\| stable_id)` 绑定稳定身份 | [data-collections](./data-collections.md) |
+| `ui.table(&columns, row_count).show(\|row, i\| …)` | 表格：`.sort(&mut Option<Sort>)` 排序、`.selected(&mut Option<usize>)` 单选、`.selection(&mut BTreeSet<usize>)` 多选，逐行声明；`TableColumn::new("列名").sortable()` | 同上 |
+| `ui.tree(&mut selected).children(…)` | 树：`.selection(&mut BTreeSet<T>)` 多选、`.expanded(&mut BTreeSet<T>)` 展开集合，`tree.item(value, "标签")` | 同上 |
 | `ui.reorderable(&mut [T], key)` | 可拖拽重排列表：`.row()`/`.gap(..)`/`.w_fill()`；Alt + 方向键可键盘移动 | 同上 |
-| `ui.description_list().children(…)` | 描述列表：`item("状态")` + `.text("已发货")` 或 `.children(…)`；窄屏自动上下布局；`.vertical()` 强制上下；动态条目用 `list.key(id, …)` | 本文件第 8 节 |
+| `ui.description_list().children(…)` | 描述列表：`item("状态")` + `.text("已发货")` 或 `.children(…)`；窄屏自动上下布局；`.vertical()` 强制上下；动态分组用 `DescriptionListUi::key(id, \|dl\| …)` | 本文件第 8 节 |
 
 ### 7. 容器、分组与布局（概览）
 
@@ -261,8 +261,10 @@ ui.description_list().children(|list| {
     list.item("状态").children(|ui| {
         ui.badge("已发货");
     });
-    // 条目会增删或重排时：
-    // list.key(order.id, |list| { list.item("动态项")... });
+    // 条目会增删或重排时，用 DescriptionListUi::key（此处闭包参数 list 的类型）：
+    // for order in orders {
+    //     list.key(order.id, |list| { list.item("动态项").text(order.no); });
+    // }
 });
 ```
 

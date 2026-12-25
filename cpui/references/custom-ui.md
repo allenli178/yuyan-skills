@@ -2,7 +2,7 @@
 
 > 所属技能：[cpui](../SKILL.md)（单一技能结构；本文为主题参考文档）
 
-> ⚠️ 待核实：自绘 API 全量清单尚未对照 rustdoc，包括 `Painter` 完整方法集（位图、多边形、裁剪、文字与图片绘制签名）、`canvas`/`custom_area` 的事件与命中接口、`App::paint`/`Frame` 生命周期及坐标/DPI 换算细节、自绘组件完整接入 AccessKit 与 IME 的方式。登记 #6，验证途径见 [doc-sources.md](./doc-sources.md) 第 3 节。以下仅收录指南原文已出现的方法与示例。
+> 签名核对（2026-12-25，v0.4.3 tag 源码 `ui/canvas.rs`、`ui/painter.rs`、`app.rs`）：`Ui::canvas(width, height) -> Canvas`，终态方法 `Canvas::paint(self, impl FnOnce(&mut Painter)) -> Response`；`Painter` 共 17 个公开方法（见 4.2 全量清单，**注意没有位图绘制方法**，位图走 `Frame`）；`Ui::custom_area(tag: u32, width, height) -> Element<CustomArea>`，由 `App::paint(&mut self, tag: u32, frame: &mut Frame<'_>, rect: Rect)` 按 tag 回调直绘；无障碍/IME 通过链式 `.aria_role()/.aria_label()/.aria_value()/.aria_range()` 与 `.ime()` 接入。坐标为逻辑像素，物理像素比例用 `Ui::scale_factor()` 取。核实记录见 [doc-sources.md](./doc-sources.md) 第 2.5 节 #6。
 
 ## 1. 目标
 
@@ -38,12 +38,18 @@ impl Widget for Chip<'_> {
 ```
 
 `ui.add` 返回 `Element`，同样支持 `.tooltip(..)`、`.disabled(..)` 与 `.clicked()` 等结果；`Element::with` 可在 `ui.add(...)` 之后追加组件库自定义设置。
-3. **自绘**：`ui.canvas(size).paint(|p| { ... })` 或 `ui.custom_area(...)`。
+3. **自绘**：`ui.canvas(width, height).paint(|p| { ... })`（闭包立即执行并记录命令）或 `ui.custom_area(tag, width, height)` + `App::paint` 直绘。
 
 ### 4.2 canvas + Painter
 
-- 尺寸：`ui.canvas(Sizing::FILL, 48)`（宽填充、高 48 逻辑像素）或固定 `(w, h)`；闭包立即执行并记录绘制命令，命令与上一帧相同时不重绘。
-- `Painter` 能力：`size()`、`theme()`（取 accent/border 等令牌，自动适配深浅色）、`line`、`rect`/`rounded`（统一或分角圆角）、`circle`、`icon(IconName, rect, color)`、`text`、路径 `Path`（填充/描边）、任意多个 `ColorStop` 的渐变；位图、多边形、裁剪等完整方法集以 rustdoc 为准（待核实 #6）。
+- 尺寸：`ui.canvas(Sizing::FILL, 48)`（宽填充、高 48 逻辑像素）或固定 `(w, h)`（两参均 `impl Into<Sizing>`）；终态 `.paint(|p| { ... }) -> Response`，命令与上一帧相同时不重绘。
+- `Painter` 的 17 个公开方法（v0.4.3 `ui/painter.rs` 全量）：
+  - 上下文：`size() -> (f32, f32)`、`response() -> Response`、`theme() -> &Theme`；
+  - 形状：`rect(Rect, Color)`、`rounded(Rect, impl Into<Corners>, Color)`、`circle(center: (f32,f32), radius, width, Color)`、`line(from, to, width, Color)`；
+  - 路径：`fill_path(&Path, FillRule, Color)`、`stroke_path(&Path, StrokeStyle, Color)`、`fill_path_gradient(...)`、`fill_gradient(...)`；
+  - 内容：`icon(IconName, Rect, Color)`、`text(Font, at: (f32,f32), impl Display, Color)`、`measure(Font, &str) -> f32`；
+  - 输入法与性能：`ime() -> Option<Ime>`、`ime_caret(Rect)`、`opaque()`（声明整块不透明以利合成优化）。
+  - **没有** `image/bitmap` 方法：需要位图、裁剪或完整渲染 API 时改用 4.3 的 `custom_area` + `cpui_render::Frame`。
 - 交互：canvas 返回的 `Response` 提供 `clicked/hovered/pressed/rect`；绘制闭包内 `p.response()` 同样可取；纯展示画布（如可点击行内的状态点）加 `.pointer_events_none`，让事件穿透给下层。
 - 值变更：修改 `&mut` 值后调用 `response.mark_changed()`，框架据此感知变化（如测试与增量更新）。
 - 光标：悬停可交互区域时 `ui.set_cursor(CursorIcon::Pointer)`。
@@ -53,11 +59,10 @@ impl Widget for Chip<'_> {
 
 ### 4.3 custom_area 与 Frame 直绘
 
-- 需要位图、多边形、裁剪，或内容规模很大时用 `ui.custom_area`；内容由 `App::paint` 通过 `Frame` 直接绘制。
-- 该区域只有部分需要重绘时才调用，且一帧内可能调用多次——回调中**只做绘制**，不做状态修改。
-- `custom_area` 与画布一样可接收焦点、按键和文字输入。
-- 自行排版的文字（如编辑器）用 `ui.font_system()` 测量，其宽度/光标位置/度量与绘制用的 `Frame` 一致；`ui.scale_factor()` 给出逻辑像素→物理像素比例，用于按绘制尺寸准备图片。
-- `Frame`/`App::paint` 生命周期、坐标 DPI 换算与完整绘制 API 待核实 #6。
+- 需要位图、裁剪，或内容规模很大时用 `ui.custom_area(tag: u32, width, height)`；`tag` 在 `App::paint(&mut self, tag: u32, frame: &mut Frame<'_>, rect: Rect)` 回调中原样传回，用于区分多个区域（官方 doctest 签名）。`Frame` 即 `cpui_render` 的完整绘制 API（含位图等 `Painter` 未暴露的能力）。
+- `.revision(u64)` 控制重绘：默认每帧重绘；设置修订号后仅在修订号/位置变化或局部失效时重绘。`App::paint` 一帧内可能对多个 tag 各调用一次——回调中**只做绘制**，不做状态修改。
+- `custom_area` 返回 `Element`，可链式 `.focusable()`、`.keys(&[Key])`、`.ime()`（配合 `ui.ime_on(&response)` 取输入、`ui.set_ime_caret(&response, rect)` 定位候选窗）、`.aria_role(accesskit::Role)`、`.aria_label(..)`、`.aria_value(..)`、`.aria_range(value, min, max)`、`.opaque()`、`.rounded(..)`、`.track_pointer()`。
+- 自行排版的文字（如编辑器）用 `ui.font_system()` 测量，其宽度/光标位置/度量与绘制用的 `Frame` 一致；所有坐标与 `Rect` 均为逻辑像素，`ui.scale_factor()` 给出逻辑像素→物理像素比例，用于按绘制尺寸准备位图。
 
 ### 4.4 组件本地状态 ui.local
 

@@ -136,7 +136,7 @@ fn main() -> Result<(), cpui::Error> {
 - 共享概念：[core-concepts.md](./core-concepts.md)
 - 官方入门指南 §1–3、§8、§10：<https://cpui.io/zh-cn/guides/guide/>
 - 可运行示例：上游 `crates/cpui/examples/hello.rs`、`windows.rs`（`cargo run --release -p cpui --example hello`）
-- 精确方法签名以 `cargo doc -p cpui --open` 为准；本主题参考未逐一核对的 API 见 [doc-sources.md](./doc-sources.md) 第 3 节。
+- 精确方法签名以 `cargo doc -p cpui --open` 为准；2026-12-25 已完成的 v0.4.3 tag 源码签名复核见 [doc-sources.md](./doc-sources.md) 2.5 节，仅剩真实桌面实测项见该文件第 3 节。
 
 ---
 
@@ -191,7 +191,7 @@ cpui = "0.4.3"
 
 `Ui<'_>` 上与帧调度/宿主相关的方法：`waker()`（取得唤醒器，供本次 `ui` 中发起的线程使用）、`request_repaint()`、`request_repaint_after(Duration)`、`quit()`、`scale_factor()`、`font_system()`，以及组件工厂方法（见各主题参考）。
 
-> 上表中未给出完整签名的方法（参数类型、返回值、`App` 是否还有其他生命周期方法）以 `cargo doc -p cpui` 为准；技能登记的待核实清单见 [doc-sources.md](./doc-sources.md) 第 3 节 #3。
+> 上表中未给出完整签名的方法（参数类型、返回值、`App` 是否还有其他生命周期方法）以 `cargo doc -p cpui` 为准；`Waker`、`run_in_background`、`App::close_requested`、`AppControl::open_window` 等已核对签名见 [doc-sources.md](./doc-sources.md) 2.5 节 #3。
 
 ### 4. 后台任务标准模式：通道 + `Waker`
 

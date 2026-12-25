@@ -100,8 +100,7 @@ cpui = { version = "0.4.3", features = ["i18n"] }
 - 深度参考：[theme-i18n.md](#deep-reference)
 - 官方主题指南：<https://cpui.io/zh-cn/guides/theming/>
 - 官方国际化指南：<https://cpui.io/zh-cn/guides/i18n/>
-- 上游示例：`theme.rs`（外观/强调色/字号/圆角/密度全演示）
-- 待核实：i18n 示例路径（doc-sources #4）；精确字段以 `cargo doc -p cpui` 为准（#3）
+- 上游示例：`theme.rs`（外观/强调色/字号/圆角/密度全演示）、`i18n.rs`（Fluent 中英切换，`--features i18n`，已对照 v0.4.3 tag 确认，见 doc-sources 2.5 #4）
 
 ---
 
@@ -325,9 +324,9 @@ fn translations_are_complete() {
 - 输入法支持中日韩组字；缺字形时按字体后备链回退；汉字地区字形由 `FontSet::cjk_language` 决定。
 - `Date` 显示为 ISO 8601；日历月份名/每周首日/12 小时制来自 `Locale`；数字输入固定 `.` 小数点；应用层货币、日期格式自行按地区处理。
 - RTL：阿拉伯/希伯来文本在标签、段落、输入框内正确双向排版，但**界面布局不镜像**（行内子元素仍 LTR、图标朝向不变）；布局镜像在官方路线图。
-- 网页目标无系统字体，需自行内嵌每种文字的字体（Web 为非官方目标，见 [doc-sources](./doc-sources.md) #1）。
+- 网页目标无系统字体，需自行内嵌每种文字的字体（Web 为非正式支持目标；`scripts/web.sh` 可把示例构建为 WASM，见 [ecosystem-and-versioning.md](./ecosystem-and-versioning.md) 第 5 节与 [doc-sources.md](./doc-sources.md) 2.5 #1）。
 
-> ⚠️ 待核实：国际化指南给出的官方综合示例运行命令为 `cargo run -p cpui --example i18n --features i18n`，但本次抓取的 `crates/cpui/examples/` 目录列表（9 个文件）中未见 `i18n.rs`，可能位于其他路径或较新 main 提交。跟随示例前先在克隆仓库中 `find . -iname '*i18n*'` 确认；核实结果登记于 [doc-sources.md](./doc-sources.md) 第 3 节 #4。
+> 已核实（2026-12-25，v0.4.3 tag）：该示例**确实存在**——`crates/cpui/examples/i18n.rs`（文件头注释给出的命令正是 `cargo run -p cpui --example i18n --features i18n`），资源在 `crates/cpui/examples/locales/{en-US,zh-CN}/app.ftl`；`crates/cpui/Cargo.toml` 中登记 `[[example]] name = "i18n"` 且 `required-features = ["i18n"]`，源码使用 `cpui::i18n::Translations::new().add("en-US", include_str!(…))` 与 `cpui::t!` 宏，另有 `tests/i18n.rs` 校验译文。早先目录抓取遗漏了该文件（tag 下共 10 个示例 `.rs` 与 `common/`、`locales/` 目录）。
 
 ### 9. 参考
 

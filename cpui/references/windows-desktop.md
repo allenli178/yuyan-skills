@@ -53,7 +53,8 @@ if let Some(paths) = ui.file_dialog_result("open") {
 }
 ```
 
-- `ui.file_dialog_outcome(key)` 可区分「用户取消」与「系统无法显示对话框」；保存对话框等构造器与 `FileFilter` 完整签名以 rustdoc 为准（见待核实 #3）。
+- 构造器（v0.4.3 `file_dialog.rs` 已核对）：`FileDialog::open_file()`（单选）、`open_files()`（多选）、`open_folder()`（选目录）、`save_file()`（保存）；链式 `.title(impl Into<String>)`、`.directory(impl Into<PathBuf>)`、`.file_name(impl Into<String>)`、`.filter(name: impl Into<String>, extensions: &[&str])`。
+- 结果：`ui.file_dialog_result(key) -> Option<&[PathBuf]>`；`ui.file_dialog_outcome(key) -> Option<FileDialogOutcome<'_>>`，其中 `FileDialogOutcome` 为 `#[non_exhaustive]` 枚举：`Chosen(&[PathBuf])` / `Cancelled` / `Unavailable`（系统无法显示或调用失败），匹配时保留 `_ =>` 分支。
 - 剪贴板：`ui.copy_text(s)` / `ui.clipboard_text()`（仅在用户点粘贴时读，勿每帧读）；`ui.clipboard_image()`（PNG 及尺寸）/ `ui.copy_image(...)`；`response.pasted()` 可感知仅含图片的粘贴。
 - OS 拖入：`ui.dropped_files()`（本帧拖入的文件）、`ui.files_hovering()`（拖过窗口提示）；Windows/macOS 另有 `dropped_text()` / `text_hovering()`，Linux 仅文件；用控件 `response.hovered()` 判断落点，`text_input` 会在放下位置插入文本。
 - 拖出到其他程序：`ui.drag_out(&response, || DragOut::text(..))` / `DragOut::files` / `DragOut::files_later(n, prepare)`（延迟生成文件）；结束后下一帧返回 `DragEnd::Dropped/Cancelled`。Windows 管理员进程收不到普通权限进程的拖放。
@@ -72,7 +73,7 @@ if let Some(paths) = ui.file_dialog_result("open") {
 
 ### 4.5 cpui-desktop：单实例 / 全局快捷键 / 托盘
 
-依赖：`cpui-desktop = "0.4.3"`（独立发布状态见待核实 #2）。
+依赖：`cpui-desktop = "0.4.3"`（六个 crate 均已独立发布 0.4.3，见 [doc-sources.md](./doc-sources.md) 2.5 节 #2）。
 
 - **SingleInstance**：`main` 最先 `SingleInstance::acquire("com.example.app")`；`Ok(Acquired::Held(instance))` 成为实例，`Ok(Acquired::Forwarded)` 表示参数已转交已有实例、本进程直接返回；`Err(Error::Unavailable | Error::Unreachable)` 由应用决定是否继续运行（会失去单实例保证，应提示或记日志）。实例须全程保存；重启应用先 `drop(instance)` 再 spawn 新进程，否则新进程会 Forwarded 后退出。
 - 转发内容：后续启动的 `args()`（不含程序名）、`cwd()`、`activation_token()`；在 `App::update` 中先 `instance.wake_with(app.waker())`，再 `instance.activations()` 排空；相对路径要 `cwd().join(arg)`；非 UTF-8 参数原样保留；只转发文件可用 `acquire_with(name, files)`。
@@ -111,7 +112,7 @@ if let Some(paths) = ui.file_dialog_result("open") {
 | 单实例、全局快捷键、托盘 | `cpui-desktop = "0.4.3"` | `SingleInstance` / `GlobalShortcuts` / `Tray` |
 | 系统通知 | `cpui-notify = "0.4.3"` | `Notifications` / `Notification` / `Permission` |
 
-> ⚠️ 待核实：`cpui-desktop`、`cpui-notify` 等独立 crate 是否都已发布到 crates.io 且与 `cpui` 严格同版本（登记 #2，见 [doc-sources.md](./doc-sources.md) 第 3 节）。若复制依赖后拉取失败，改用仓库 git/path 依赖。
+> 已核实（2026-12-25，crates.io API）：`cpui-desktop`、`cpui-notify` 与 `cpui-test`、`cpui-icons`、`cpui-render` 均独立发布且最新版同为 **0.4.3**（2026-12-21 同批发布），上表依赖写法可直接从 crates.io 拉取，见 [doc-sources.md](./doc-sources.md) 第 2.5 节 #2。
 
 ### 2. 多窗口速查
 
@@ -178,8 +179,8 @@ ui.show_file_dialog("open", dialog);
 if let Some(paths) = ui.file_dialog_result("open") { /* … */ }
 ```
 
-- `show_file_dialog(key, dialog)` 在本帧结束后打开；取消时无结果；`file_dialog_outcome(key)` 区分取消与不可显示。
-- 保存对话框、单选/多选与过滤器的完整构造器以 rustdoc 为准（待核实 #3）。
+- `show_file_dialog(key: impl Hash, dialog: FileDialog)` 在本帧结束后打开；取消时 `file_dialog_result` 为 `None`；`file_dialog_outcome(key)` 返回 `Chosen(&[PathBuf])`/`Cancelled`/`Unavailable`（`#[non_exhaustive]`）。
+- 构造器与过滤器已对照 v0.4.3 源码：`open_file/open_files/open_folder/save_file` + `.title/.directory/.file_name/.filter(name, &["ext"])`，见本文 4.1 与 [doc-sources.md](./doc-sources.md) 2.5 #3。
 
 #### 4.2 剪贴板
 
@@ -303,7 +304,7 @@ for key in notifications.clicked() { ui.focus_window(); open_task = Some(key); }
 
 #### 7.4 Linux 桌面环境适配（待实测）
 
-> ⚠️ 待核实：不同发行版与桌面（Ubuntu GNOME/Wayland、KDE Plasma、纯 X11 窗口管理器等）下，`cpui-desktop` 的 portal 全局快捷键、StatusNotifierItem 托盘、`cpui-notify` 通知守护进程的实际可用性与缺失时的具体降级表现，官方指南仅给原则性说明。交付 Linux 包前应在目标桌面环境实跑上游 `desktop`/`notify` 示例，并对照分发页 deb 运行时依赖（libx11、xcb、xkbcommon、wayland-client、fontconfig 等）确认。登记 #5，验证途径见 [doc-sources.md](./doc-sources.md) 第 3 节。
+> ⚠️ 待核实：doc-sources 第 3 节第 1 条（原 #5，仅剩真实桌面实测，A 类资料核对已完成）——v0.4.3 的 CI 已在 Ubuntu 跑 `cargo test --workspace --all-features`，并通过 `scripts/portal-test.sh --all-features` 在 `dbus-run-session` 中用 `scripts/mock_portal.py`（模拟桌面门户：外观/字体设置、文件对话框、全局快捷键）与 `scripts/mock_status_notifier.py`（模拟 StatusNotifier 面板）执行 `cargo test -p cpui --lib platform::linux -- --include-ignored` 及 `cpui-desktop` 的 `portal`/`tray` 忽略测试——即门户/托盘协议路径有模拟环境自动化覆盖；但**真实发行版与桌面（GNOME/Wayland、KDE Plasma、纯 X11 窗口管理器）上的可用性、缺失门户或通知守护进程时的具体降级表现仍未实测**。交付 Linux 包前应在目标桌面实跑上游桌面/通知示例，并对照分发页 deb 运行时依赖（libx11、xcb、xkbcommon、wayland-client、fontconfig 等）确认。已完成的 CI/源码核对与验证途径见 [doc-sources.md](./doc-sources.md) 2.5 节 #5 与第 3 节。
 
 ### 8. 相关
 

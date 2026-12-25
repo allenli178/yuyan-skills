@@ -10,7 +10,7 @@ CPUI 是 DEEIX-AI 出品的**原生 Rust 桌面应用框架**：纯 CPU 渲染�
 
 | 项 | 基线值 | 来源 / 说明 |
 |---|---|---|
-| CPUI 稳定版 | **0.4.3**（2026-12-21 发布） | crates.io API；`cpui` 与 `cpui-render` 同版本同时发布 |
+| CPUI 稳定版 | **0.4.3**（2026-12-21 发布） | crates.io API；6 个 crate 同版本、同一发布批次 |
 | Cargo 依赖写法 | `cpui = "0.4.3"` 或 `cpui = "0.4"` | 0.x 下 `"0.4"` 只接收 0.4.x |
 | Rust 最低版本（MSRV） | **1.89** | 指南第 1 节与仓库 `Cargo.toml` 的 `rust-version` 一致 |
 | Rust edition | **2024** | 仓库根 `Cargo.toml`（应用自身 crate 可用稳定版默认 edition，不必强行 2024） |
@@ -32,7 +32,7 @@ CPUI 是 DEEIX-AI 出品的**原生 Rust 桌面应用框架**：纯 CPU 渲染�
 | `cpui-desktop` | 单实例、全局快捷键、托盘图标等桌面壳能力 | `cpui-desktop = "0.4.3"` | 详见 [windows-desktop 主题参考](./windows-desktop.md) |
 | `cpui-notify` | 跨平台系统通知（含动作按钮/回复） | `cpui-notify = "0.4.3"` | 详见 [windows-desktop 主题参考](./windows-desktop.md) |
 
-> ⚠️ 待核实：上表中 `cpui-test`、`cpui-desktop`、`cpui-notify`、`cpui-icons`、`cpui-render` 在 crates.io 的独立发布状态与版本同步关系。指南统一给出 `= "0.4.3"` 写法，仓库 `Cargo.toml` 只直接证实了 workspace 内 `cpui`/`cpui-render`/`cpui-icons` 的 path+version 依赖；若某 crate 未独立发布，应改为从 git tag 或 workspace path 引入。核实途径与影响面见 [doc-sources.md](./doc-sources.md) 第 3 节 #2。
+> 已核实（2026-12-25，crates.io API）：上表 6 个 crate（`cpui`、`cpui-render`、`cpui-icons`、`cpui-test`、`cpui-desktop`、`cpui-notify`）**均独立发布到 crates.io，最新稳定版全部为 0.4.3**，发布时间集中在 2026-12-21 03:38 UTC（`cpui-icons`/`cpui-render`/`cpui` 在先，`cpui-desktop`/`cpui-notify`/`cpui-test` 随后）。指南里的 `cpui-test = "0.4.3"`、`cpui-desktop = "0.4.3"`、`cpui-notify = "0.4.3"` 均可直接作为 crates.io 依赖复制，无需 git/path 回退。证据与核实方法见 [doc-sources.md](./doc-sources.md) 第 2.5 节。
 
 ## 4. 可选 Cargo features（`cpui`）
 
@@ -59,7 +59,7 @@ cpui = { version = "0.4.3", features = ["jpeg", "i18n"] }
 | Android | 8（API 26） | 实验性（仅模拟器验证） | 只支持单窗口；cargo-ndk + Gradle，`CpuiActivity` 与 `android/java/` 随 `cpui` crate 提供 |
 | WebAssembly/浏览器 | —— | **非正式支持目标** | 可编译为 WASM 供官网实时示例，见下方说明 |
 
-> ⚠️ 待核实：WebAssembly 目标在 0.4.3 的可构建范围与支持口径。设计页明确"将浏览器作为正式支持的平台"属于非目标，WASM 仅用于官网实时示例；但仓库根 `Cargo.toml` 存在 `wasm-bindgen`、`js-sys`、`web-sys` 依赖，指南也有少量网页相关行为描述。不要向用户承诺"CPUI 应用可正式发布到浏览器"；若用户确有 Web 需求，先查仓库 CI 与 `wasm32` cfg 模块再给结论（doc-sources #1）。
+> 已核实（2026-12-25，v0.4.3 tag 源码 + `.github/workflows/ci.yml` + `scripts/web.sh`）：浏览器**仍是非正式支持目标**。CI 的 `targets` 任务注释写明 "Targets that are checked, not run: iOS, Android and the browser"，其中 WASM 只对 `cpui-site-live`（`crate-type = ["cdylib"]`，官网实时示例宿主）执行 `cargo clippy --target wasm32-unknown-unknown`，不跑测试。但仓库提供官方浏览器构建脚本 `scripts/web.sh`：`scripts/web.sh hello` 会执行 `cargo build --release --target wasm32-unknown-unknown -p cpui --example hello`，再用与 `Cargo.lock` 同版本的 `wasm-bindgen` 生成 `target/web/<example>/`（index.html + JS glue + .wasm），可选 `wasm-opt`；注意浏览器无系统字体，示例必须用 `FontSpec::Bytes` 内嵌字体（`hello.rs` 中有 `#[cfg(target_arch = "wasm32")]` 范例）。结论：**官方支持把示例/官网组件演示构建为 WASM，但独立应用的 wasm-pack 式发布、浏览器兼容性与测试不在支持承诺内**；对用户仍不要承诺"CPUI 可正式发布 Web 版"。见 [doc-sources.md](./doc-sources.md) 第 2.5 节 #1。
 
 ## 6. 官方资料 → 主题参考地图
 
@@ -77,7 +77,7 @@ cpui = { version = "0.4.3", features = ["jpeg", "i18n"] }
 | 打包分发页 + 性能页 + 版本策略页 + 路线图 + CHANGELOG | [delivery](./delivery.md) |
 | 设计页（目标/帧模型/原则/分层） | [core-concepts.md](./core-concepts.md) |
 
-上游示例（克隆仓库后 `cargo run --release -p cpui --example <name>`）：`hello`（基础控件）、`gallery`（全部组件自适应）、`catalog`（每组件一行的目录）、`list`（十万行虚拟列表）、`canvas`（画布动画）、`icons`（可搜索图标）、`theme`（外观/强调色/字号/圆角/密度）、`windows`（多窗口共用一个应用）、`overlay`（弹层，目录中存在但 README 命令表未列）。
+上游示例（克隆 v0.4.3 仓库后 `cargo run --release -p cpui --example <name>`）：`hello`（基础控件）、`gallery`（全部组件自适应）、`catalog`（每组件一行的目录）、`list`（虚拟列表）、`canvas`（画布动画）、`icons`（可搜索图标）、`theme`（外观/强调色/字号/圆角/密度）、`windows`（多窗口共用一个应用）、`overlay`（弹层）、`i18n`（Fluent 中英切换，需 `--features i18n`，即 `cargo run -p cpui --example i18n --features i18n`）；示例共享代码在 `examples/common/`，i18n 资源在 `examples/locales/`。
 
 ## 7. 版本策略要点（升级与写代码时的兼容边界）
 

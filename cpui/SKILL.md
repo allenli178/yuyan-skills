@@ -46,12 +46,12 @@ CPUI 是 DEEIX-AI 开源的**原生 Rust 桌面应用框架**（仓库 <https://
 
 ## 3. 版本与环境基线
 
-- 版本基线：**CPUI 0.4.3**（crates.io 最新稳定版，2026-12-21 发布；`cpui` 与 `cpui-render` 同版本号同时发布）。技能内容按 2026-12-25 抓取的 cpui.io 中文指南与仓库 `main` 分支核对。
+- 版本基线：**CPUI 0.4.3**（crates.io 最新稳定版，2026-12-21 发布；6 个 crate 同版本同批发布）。技能内容按 2026-12-25 抓取的 cpui.io 中文指南核对，方法级签名另以仓库 `v0.4.3` git tag 源码与 crates.io API 复核（见 [doc-sources.md](./references/doc-sources.md) 2.5 节）。
 - 工具链：**Rust ≥ 1.89**，工作区 edition 为 **2024**；Cargo 依赖写 `cpui = "0.4.3"`（等价 `"0.4"` 范围）。0.x 约定下**次版本升级可能含 Breaking**，升级前必读上游 `CHANGELOG.md` 中以 Breaking 开头的条目。
 - 平台支持（官方路线图表）：macOS 13+、Windows 10+、Linux（glibc 2.28+）为**已验证**桌面平台；iOS 16+、Android 8（API 26）为**实验性**，仅在模拟器验证；iOS/Android 只支持单窗口。
 - 可选 feature：`jpeg`（`Bitmap::from_jpeg`）、`webp`（`Bitmap::from_webp`）、`i18n`（Fluent `t!` 译文，约 +0.1 MB）、`word-break`（泰/老/高棉/缅甸文按词断行，约 +1.1 MB）。
-- 生态 crate：`cpui`（框架）、`cpui-render`（CPU 渲染层，通常不直接依赖）、`cpui-icons`（零依赖图标数据包，可用于任意渲染器）、`cpui-test`（无头测试）、`cpui-desktop`（单实例、全局快捷键、托盘图标）、`cpui-notify`（系统通知）。各 crate 的发布与版本同步情况见 [ecosystem-and-versioning.md](./references/ecosystem-and-versioning.md) 与其中的待核实项。
-- 方法级签名与完整参数以 `cargo doc -p cpui --open`（或 docs.rs）为最终准；本技能覆盖官方指南出现的 API 与用法，未逐一核对 rustdoc 的部分在 [doc-sources.md](./references/doc-sources.md) 登记。
+- 生态 crate：`cpui`（框架）、`cpui-render`（CPU 渲染层，通常不直接依赖）、`cpui-icons`（零依赖图标数据包，可用于任意渲染器）、`cpui-test`（无头测试）、`cpui-desktop`（单实例、全局快捷键、托盘图标）、`cpui-notify`（系统通知）。6 个 crate 均已独立发布且最新版同为 0.4.3（2026-12-25 经 crates.io API 核实，见 [doc-sources.md](./references/doc-sources.md) 2.5 节 #2），生态细节见 [ecosystem-and-versioning.md](./references/ecosystem-and-versioning.md)。
+- 方法级签名与完整参数以 `cargo doc -p cpui --open`（或 docs.rs）为最终准；第一轮已对照 `v0.4.3` tag 源码完成主要签名复核（含对指南网页两处错误写法的纠正，见 [doc-sources.md](./references/doc-sources.md) 2.5 节），剩余待办为真实 Linux 桌面实测与 cargo 编译验证（本环境无 Rust 工具链），登记在该文件第 3 节。
 
 ## 4. 执行流程与主题索引
 
@@ -103,7 +103,7 @@ CPUI 是 DEEIX-AI 开源的**原生 Rust 桌面应用框架**（仓库 <https://
 2. **遵守立即模式三条更新规则**：状态归应用所有（组件以 `&mut` 写入）；只在输入/布局变化/动画/延时到期时重绘，空闲不绘制；一帧内 `ui` 可能运行两次，交互结果只在第一次返回——事件处理代码放 `if` 内，不要在 `ui` 闭包中做与交互无关的计数/累加。
 3. **事件用返回值，不用回调**：`clicked()`/`changed()`/`submitted()`/`lost_focus()` 等在组件语句上读取；需要稍后使用多项结果或位置时存 `let resp = ui.…response();`。
 4. **链式声明一条语句完成**：组件在放入界面前一直借用 `ui`，不要把未完成的 builder 存到跨语句变量；只声明组件的闭包必须写成语句块（`|ui| { ui.text("…"); }`），不能返回借用自身参数的组件。
-5. **列表/增删数据必须给 key**：条目会增删或重排时用 `ui.key(id, |ui| …)` 或 `list.key(…)`，让焦点、展开与组件身份跟随数据而非位置。
+5. **列表/增删数据必须给 key**：条目会增删或重排时，普通容器用 `ui.key(id, |ui| …)`、描述列表用其闭包参数上的 `DescriptionListUi::key(id, |list| …)`，虚拟列表（`ui.list(count)`）用 `.row_key(|row| …)`（虚拟 `List` 本身没有 `list.key` 方法），让焦点、展开与组件身份跟随数据而非位置。
 6. **代码必须可编译可运行**：给完整片段时包含 `use cpui::{…}` 与 `main`，标注所需 feature（如 `i18n`）与平台；伪代码显式标注。
 7. **事实可回溯**：API、默认值、性能数字、平台版本均以 doc-sources 登记的官方页面为准；无法从资料确认的写法，在主题参考中按 doc-sources 第 3 节规定的实质性待核实标注格式（警示符号 + 冒号 + 具体条目）标注并登记到该节，禁止臆造参数或方法名。
 8. **最小改动**：回答改造类问题时优先调整状态归属与组件组合，不重写应用结构；涉及 0.x 升级时先查上游 CHANGELOG 的 Breaking 条目。

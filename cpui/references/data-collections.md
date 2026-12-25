@@ -2,7 +2,7 @@
 
 > 所属技能：[cpui](../SKILL.md)（单一技能结构；本文为主题参考文档）。本主题参考负责"集合数据如何高效、稳定地呈现与重排"。通用布局与滚动控制见 [layout](./layout.md)；组件值绑定见 [widgets-forms](./widgets-forms.md)；OS 文件拖入与剪贴板见 [windows-desktop](./windows-desktop.md)。
 
-> ⚠️ 待核实：本文涉及的 `ui.key`/`list.key` 闭包签名、虚拟列表参数、`table` 列定义与 `TableResponse` 字段、树/重排 API、应用内拖放载荷方法（`drag_source`/`drop_target::<T>`/`take_dropped_outside`）等按官方指南原文整理，尚未逐一对照 0.4.3 rustdoc；落地前以 `cargo doc -p cpui --open` 或 `docs.rs/cpui/0.4.3` 与上游 `list.rs`/`catalog.rs` 示例核对。完整登记见 [doc-sources.md](./doc-sources.md) 第 3 节 #3。
+> 签名核对（2026-12-25，v0.4.3 tag 源码）：`Ui::key::<R>(key: impl Hash, f: FnOnce(&mut Ui) -> R)`；虚拟列表稳定身份是 `List::row_key::<K: Hash>(impl Fn(usize) -> K) -> KeyedList`（**没有** `ui.list(|list| …)` 或 `list.key(..)` 这种闭包构造）；`List::show`/`KeyedList::show` 均返回 `Response`，`Ui::top_row(&Response)`/`set_top_row(&Response, row, offset)` 收该 Response；表格为 `Table::selected(&mut Option<usize>)`、`Table::selection(&mut BTreeSet<usize>)`、`Table::sort(&mut Option<Sort>)`，`TableResponse` 暴露 `response()`/`activated()`/`hovered()`/`changed()`/`sort_changed()`；树为 `Ui::tree::<T: PartialEq + Hash>(&mut Option<T>)` 加 `.selection(&mut BTreeSet<T>)`/`.expanded(&mut BTreeSet<T>)`；拖放为 `Ui::drag_source::<T>(&Response, impl FnOnce() -> T) -> bool`、`Ui::drop_target::<T>(&Response) -> DropTarget<T>`（`.drop() -> Option<T>`）与 `Ui::take_dropped_outside::<T>() -> Option<T>`。详见 [doc-sources.md](./doc-sources.md) 第 2.5 节。
 
 ## 1. 第一原则：身份跟随数据
 
@@ -24,7 +24,7 @@ if let Some(id) = removed {
 }
 ```
 
-键也用于 `list.key(id, …)`、`description_list` 动态条目与浮动面板置顶排序；键类型通常是整数/字符串/唯一 ID。
+同类稳定键还用于：虚拟列表的 `.row_key(|row| …)`、描述列表子作用域 `DescriptionListUi::key(id, |dl| …)` 与浮动面板置顶排序；键类型通常是整数/字符串/唯一 ID（实现 `Hash`）。注意 `ui.key(id, |ui| …)` 是任意子树作用域，`row_key` 才是虚拟列表行身份，二者不要混用。
 
 ## 2. 虚拟列表 `ui.list`
 
@@ -40,7 +40,7 @@ ui.list(lines.len())
 ```
 
 - 高度不一（消息、卡片）：改用 `.estimated_row_height(48)`，每行按内容撑高，未量过的行按估计值；显示过之前滚动偏移是近似值。
-- 视口上方会增删行时用 `.row_key(|row| data[row].id)`（或等价的逐行键设置）保持视口位置；记录阅读位置用 `ui.top_row(&list)`，恢复用 `ui.set_top_row(..)`。
+- 视口上方会增删行时用 `.row_key(|row| data[row].id)`（签名 `row_key<K: Hash>(self, impl Fn(usize) -> K) -> KeyedList`，键在构建当帧读取）保持视口位置；记录阅读位置用 `let resp = ui.list(..).show(..); let (row, offset) = ui.top_row(&resp);`，恢复用 `ui.set_top_row(&resp, row, offset)`（offset 为行内逻辑像素偏移，收 `impl Length`）。
 - 日志/聊天跟随末尾：`.stick_to_end()` + `ui.is_scrolled_to_end` / `ui.scroll_to_end`（见 [layout](./layout.md) 第 7 节）。
 - 列表本身是滚动区：`h(..)`/`h_fill()`/`max_h(..)` 决定高度，滚动条与吸附设置同样适用。
 
@@ -87,13 +87,15 @@ ui.table(&columns, rows.len())
 ```
 
 - `TableColumn::new("标题")` 定义列；列宽可配置，自动填充列至少保留 40 逻辑像素；列总宽超出表格时表头与行一起横向滚动，表格获焦后可用左右方向键；放进外层横向滚动区时表格与列总宽一致，由外层滚动。
-- 单选状态为 `Option<usize>`（行索引）；绑定值同时被借用时用局部副本再写回（见 [widgets-forms](./widgets-forms.md) 第 5 节）。
-- README 明确表格支持**排序与多选**；对应的排序状态、列点击与多选绑定方法（如列定义上的排序设置、多选状态类型）以 0.4.3 rustdoc 与 `catalog`/`gallery` 示例为准（见文末待核实）。
+- 单选：`.selected(&mut selected)`，其中 `selected: Option<usize>`（最后选中行；`TableResponse::changed()` 表示本帧选择变化）；绑定值同时被借用时用局部副本再写回（见 [widgets-forms](./widgets-forms.md) 第 5 节）。
+- 多选：`.selection(&mut picked)`，其中 `picked: BTreeSet<usize>`；点击选中、⌘/Ctrl+点击切换、Shift+点击区间选择、⌘/Ctrl+A 全选；此时 `.selected(..)` 绑定值保存"最后选中行"。
+- 排序：列定义用 `TableColumn::new("名称").sortable()`；应用自持排序状态 `let mut sort: Option<Sort> = None;` 并 `.sort(&mut sort)` 绑定。`Sort::ascending(column)` / `Sort::descending(column)` 构造，点击表头按升序→降序→无循环；**行排序由应用完成**（官方注释：The application sorts the rows; the table does not），可用 `sort.order(a.cmp(b))` 生成比较序；`TableResponse::sort_changed()` 告知本帧是否变化。
+- 双击/回车激活行用 `table.activated() -> Option<usize>`，悬停行用 `table.hovered() -> Option<usize>`；整表 `table.response()` 可挂右键菜单。
 - 表体同样虚拟化，只构建可见行；带表头的数据优先用 `table` 而不是手写 `grid`。
 
 ## 5. 树 `tree` 与可重排列表
 
-- 组件目录包含**树（tree）**组件，适合文件树/层级设置；展开状态与子节点身份同样依赖稳定 key，节点数据由应用持有（展开集合或节点字段）。具体构造参数与缩进/连接线 API 以 rustdoc 为准。
+- 树组件 `ui.tree::<T: PartialEq + Hash>(&mut selected)`（`selected: &mut Option<T>` 保存最后选中项），链式 `.selection(&mut BTreeSet<T>)`（多选集合）、`.expanded(&mut BTreeSet<T>)`（展开集合）、`.children(|tree| { … })`；节点用 `tree.item(value, "标签")`，可 `.icon(IconName::Folder)`、`.default_open(true)`、`.show()` 作为叶子，或再 `.children(|tree| …)` 形成层级。点击/⌘/Shift/⌘A 选择规则与表格一致；展开/选中数据均由应用持有。
 - 简单的顺序调整优先用内置 `ui.reorderable(&mut [T], key)`：可拖拽排序，支持 `row()`/`gap(..)`/`w_fill()`，键盘可用 Alt + 方向键移动项。
 - 自定义拖拽（跨组件载荷、标签拖出窗口）用第 6 节的底层拖放 API。
 
@@ -146,8 +148,8 @@ if let Some((from, to)) = moved {
 | 场景 | 写法 |
 |---|---|
 | 普通容器内的动态条目 | `ui.key(item.id, \|ui\| { /* 子树 */ })` |
-| 虚拟列表行身份 | `.row_key(\|row\| data[row].id)`（方法名以 rustdoc 为准） |
-| 描述列表动态条目 | `list.key(id, \|list\| { .. })` |
+| 虚拟列表行身份 | `ui.list(count).row_key(\|row\| data[row].id)`（`List::row_key`，v0.4.3 源码已核实，见 [doc-sources.md](./doc-sources.md) 2.5 节 #3） |
+| 描述列表动态条目 | `DescriptionListUi::key(id, \|list\| { .. })`（即 `description_list().children(\|list\| …)` 闭包内的 `list.key(id, …)`；注意它不是虚拟 `List` 的方法） |
 | 浮动面板置顶 | 给每个面板套 `ui.key`，把 `pressed()` 为真者移到列表末尾 |
 | 标签/按钮作为拖放目标 | `let resp = ui.key(title, \|ui\| ui.button(title).response());` |
 
@@ -319,7 +321,7 @@ API 行为（指南原文要点）：
 | 应用内组件 | `drag_source` / `drop_target::<T>` / `take_dropped_outside` | 排序、标签拖出、看板 |
 | 操作系统（文件管理器等） | 窗口/应用级拖放事件（桌面集成） | 打开文件、导入 |
 
-OS 文件拖入的事件类型与窗口配置见 [windows-desktop 参考](./windows-desktop.md)（含待核实 #5）。
+OS 文件拖入的事件类型与窗口配置见 [windows-desktop 参考](./windows-desktop.md)；Linux 桌面集成仍有一项真实环境实测待办，见 [doc-sources.md](./doc-sources.md) 第 3 节。
 
 ### 7. 性能清单
 

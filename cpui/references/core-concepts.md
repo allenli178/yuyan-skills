@@ -64,7 +64,7 @@ CPUI **没有需要创建、保存和销毁的组件对象**。每次调用 `ui`
 
 推论：
 
-- 不要依赖"本帧刚创建的组件立刻能读到最终 `rect()`"；需要几何信息做命中/自绘时，用上一帧布局或 `custom_area` 提供的当前布局信息（精确 API 以 rustdoc 为准，见 doc-sources #3/#6）。
+- 不要依赖"本帧刚创建的组件立刻能读到最终 `rect()`"；需要几何信息做命中/自绘时，用上一帧布局或 `custom_area` 提供的当前布局信息（v0.4.3 源码复核见 [doc-sources.md](./doc-sources.md) 2.5 节 #3/#6）。
 - 状态变化后无需手动"刷新控件"，修改 `self` 字段即可，框架会在下次构建时反映。
 
 ## 5. 组件声明语法与借用规则
@@ -112,19 +112,20 @@ ui.button("帮助").ghost().tooltip("打开使用手册");
 - 当列表条目会**增加、删除、重排**时，位置序号会错位，导致输入焦点、展开状态、动画串到别的数据上。此时必须用稳定键：
 
 ```rust
-ui.list(|list| {
-    for item in &self.items {
-        list.key(item.id, |ui| {
-            ui.text(&item.title);
-        });
-    }
-});
-// 或在普通容器中：
+// 虚拟列表：行数 + 行内容闭包；行会增删/重排时用 row_key 绑定数据 id
+ui.list(self.items.len())
+    .row_height(28)
+    .row_key(|row| self.items[row].id)   // K: Hash
+    .show(|ui, row| {
+        ui.text(&self.items[row].title);
+    });
+
+// 普通容器中的动态条目：用 ui.key 给整棵子树稳定作用域
 ui.key(item.id, |ui| { /* 该条目整棵子树 */ });
 ```
 
-- 键可以是任意实现了相应键约束的类型（常见为整数、字符串或唯一 ID 枚举）；精确泛型约束以 rustdoc 为准（doc-sources #3）。
-- 框架内建的 `reorderable(&mut [T], key)`、`description_list` 的 `list.key(id, …)` 等也遵循同一身份规则。
+- 键可以是任意实现 `Hash` 的类型（常见为整数、字符串或唯一 ID 枚举）；v0.4.3 源码签名为 `Ui::key<R>(&mut self, key: impl Hash, f: impl FnOnce(&mut Ui) -> R) -> R` 与 `List::row_key<K: Hash>(self, impl Fn(usize) -> K) -> KeyedList`（见 doc-sources 2.5 #3）。
+- 框架内建的 `reorderable(&mut [T], key)`、描述列表的 `DescriptionListUi::key(id, …)` 等也遵循同一身份规则；注意虚拟列表没有 `list.key(..)` 方法，行身份走 `row_key`。
 
 ## 8. 状态边界：应用状态 vs 界面状态 vs 系统状态
 
@@ -154,7 +155,7 @@ CPUI **不提供**全局状态管理/响应式运行时（设计页明确为非�
 | 想把 `ui.button(..)` 存成"按钮对象"以后改文字 | 不存组件；文字来自 `self` 字段，改字段后下一帧自动更新；需要 `Response` 时存 `.response()` |
 | 在 `ui` 闭包中直接累加计数器/发网络请求 | 只在 `clicked()` 等事件 `if` 块中处理一次性副作用；可能双跑的描述代码保持幂等 |
 | 后台线程直接调用 `ui`/组件方法 | 线程只做计算并通过 `mpsc` 等通道发消息，用 `Waker` 唤醒 UI，在 `update`/`ui` 中排空 |
-| 列表增删后输入框/焦点错位 | 给每条数据稳定 `key`（`ui.key` / `list.key`） |
+| 列表增删后输入框/焦点错位 | 给每条数据稳定键：普通子树用 `ui.key(id, …)`，虚拟列表用 `.row_key(\|row\| id)` |
 | 用命令式代码手动打开/关闭所有弹层 | 弹层开关默认由框架管理（点击触发、Esc/遮罩关闭）；对话框等用应用持有的键声明式控制 |
 | 期望组件立即读到本帧最终坐标 | 布局在描述完成后计算；`response.rect()` 反映上一帧，自绘几何用 `custom_area`/Painter 提供的信息 |
 | 在 `match` 分支返回借用 `ui` 的不同 builder | 分支体使用语句块，在块内完成组件声明与结果读取 |

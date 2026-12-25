@@ -13,7 +13,7 @@
 
 ## 3. 动手前先确认
 
-1. 依赖放在 `[dev-dependencies]`：`cpui-test = "0.4.3"`（独立发布状态见待核实 #2）。
+1. 依赖放在 `[dev-dependencies]`：`cpui-test = "0.4.3"`（cpui-test 已在 crates.io 独立发布且同版本，见 [doc-sources.md](./doc-sources.md) 2.5 节 #2）。
 2. 测试需要默认 800×600@1 浅色，还是 `Setup` 自定义尺寸/缩放/主题/字体/开启动效？
 3. 断言对象是 `harness.app`（应用状态）、查询到的 `Element` 节点信息，还是快照 PNG？
 
